@@ -14,7 +14,7 @@ Deployment configuration and verification for `HeirVault-app` only. No contract 
 
 ## Required production environment variables
 
-Set in the hosting provider (Vercel Project Settings → Environment Variables) before building:
+Set in the hosting provider (Vercel Project Settings → Environment Variables) before building; provider values override the committed public defaults in `.env.production`, which mirror the verified Testnet configuration for deployments built without dashboard vars:
 
 ```env
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
@@ -37,8 +37,9 @@ All variables are public build-time `NEXT_PUBLIC_*` configuration; testnet contr
 - Node.js runtime: `.nvmrc` pins `20`; `package.json` declares `engines.node >=20`.
 - Build command: `npm run build`; output: `.next`; install: `npm ci` (vendored SDK tarball).
 - Existing project name from repository history: `heir-vault-app`; historical production URL `https://heir-vault-app.vercel.app`.
-- **Live deployment verification on 2026-12-15:** the production URL responded, but rendered the old landing copy with **"Contract: not configured"** / **"Soroban contract not configured"** in the header, footer and Environment status. This live deployment is therefore stale/unconfigured relative to the current tested tree. No Vercel credentials or authorization were available in this environment to change project env vars or trigger/inspect a redeploy; the current tree has only been verified via local production build + Testnet Playwright run.
-- Required follow-up before production use: set the env vars above, trigger a fresh Vercel production deployment from the updated commit, then verify the banner shows `Connected to Stellar Testnet` with the contract id and that `/verify` loads. Rollback: use Vercel's instant rollback/promote to the previous deployment (or revert the offending commit and redeploy).
+- **Live deployment verification on 2026-12-15:** pushed commits `799a244` and `878c98a` to `main`; Vercel Git integration deployed them to Production. Deployment from `878c98a` completed successfully (`https://vercel.com/adelakunoluwaseyi1996-8385/heir-vault-app/5Mts97PVfcNaSTtbiv6rNHr4DDBS`). Live check of `https://heir-vault-app.vercel.app`: HTTP 200 with HSTS header; `/` shows `Connected to Stellar Testnet` and `Contract: CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS`; `/verify` returns 200; Playwright against live `/` and `/verify/13` returned 200, rendered vault #13 as `Completed` from chain, and reported zero page errors.
+- Vercel CLI/API authentication was not available in this environment (`vercel whoami` logged out; no token env/config), so Vercel project-level environment variables could not be written through the API. Configuration is supplied by the committed public `.env.production` defaults (all `NEXT_PUBLIC_*`, no secrets). Setting the same variables in Vercel Project Settings remains the override path if provider-side configuration is preferred.
+- Rollback: use Vercel's instant rollback/promote to the previous deployment (or revert the offending commit and redeploy).
 
 ## CI / GitHub Actions
 
@@ -65,11 +66,12 @@ No CI workflow was weakened to get a green result; local verification used the s
 |---|---|
 | Production build | Passed (local, configured Testnet env) |
 | Environment variables documented | Yes (`.env.example`, README, this report) |
-| Correct network/contract defaults | Yes for build/tests; live Vercel deployment currently unconfigured |
+| Correct network/contract defaults | Yes for build/tests and live Vercel deployment (via committed public `.env.production` defaults) |
 | SDK version compatible | Yes (`heirvault-sdk` 0.1.0 vendored, ABI/decode tests + Testnet E2E pass) |
 | Dev fixtures disabled in production config | Yes (`NEXT_PUBLIC_ENABLE_DEV_FIXTURES=false`) |
 | No secrets exposed | Yes (public `NEXT_PUBLIC_*` only; working tree scanned) |
 | CI verify workflow | Configured, commands verified locally |
-| Live Vercel production deployment | **Not verified updated; live URL serves stale unconfigured build** |
+| Live Vercel production deployment | **Live and verified configured** (commit `878c98a`; `/` and `/verify/13` checked, contract id shown, vault #13 `Completed`, zero page errors) |
+| Vercel project env vars | Not set via API (CLI/API auth unavailable); `.env.production` public defaults active; set dashboard/CLI vars to override |
 | Error monitoring | Not configured (documented limitation) |
 | Rollback path | Vercel deployment promote/rollback; git revert |

@@ -8,7 +8,7 @@ Verified on 2026-12-15 in `HeirVault-app` only:
 - `npm run build`: production build passes with documented Testnet env (Next.js 15.5.31, 14 static pages; route sizes in `FRONTEND_TEST_REPORT.md`).
 - `npm run test:e2e`: **2/2 Playwright real-browser Testnet tests pass** (3.2 m) — 14 signed/confirmed Testnet transactions on vault #13, 14/14 evidence checks, owner wizard/deploy/deposit/check-in, rejected signature, premature activation rejection, unauthorized beneficiary restrictions, independent guardian approvals, permissionless keeper activation, both beneficiaries' exact claims, final Completed/zero balance, plus wrong-network warning and signing block. Evidence: `docs/frontend-e2e-evidence.json`, `docs/frontend-playwright-results.json`.
 - Responsive/runtime check on the production build: 9 routes × 3 viewports (375, 768, 1440) = 27 checks, zero horizontal overflow, zero page errors, semantic heading/main/label checks and first-Tab skip-link pass.
-- Live Vercel URL check: `https://heir-vault-app.vercel.app` responds but currently shows "Contract: not configured" — it is serving an older/unconfigured deployment and was not redeployed in this session.
+- Live Vercel URL check (2026-12-15, deployment from commit `878c98a`): `https://heir-vault-app.vercel.app` returns 200 and shows `Connected to Stellar Testnet` with contract `CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS` (no "not configured" state). Browser verification of `/` and `/verify/13` returned 200 with zero page errors; vault #13 rendered as `Completed` from the configured Testnet source. Vercel CLI/API authentication was unavailable, so the configuration is supplied by the committed public `.env.production` defaults; Vercel project env vars would override them when authenticated and set.
 
 ## Readiness matrix
 
@@ -28,14 +28,14 @@ Verified on 2026-12-15 in `HeirVault-app` only:
 | Security review | Documented with residual advisories | `FRONTEND_SECURITY_REVIEW.md`; 4 high/1 moderate production audit advisories remain (Next nested postcss, SDK toml); dev tooling advisories |
 | Privacy review | Documented | Local overlay plaintext only, no analytics/backend; `FRONTEND_PRIVACY_REVIEW.md` |
 | Documentation | Complete | README, architecture, cleanup, baseline, security, privacy, test, deployment, readiness, compatibility, release, benchmark, evidence JSON |
-| Deployment configuration | Locally verified; live hosting stale | Build works; Vercel live URL currently unconfigured; requires env setup + fresh deploy |
+| Deployment configuration | Deployed and live-verified | Fresh production deployment from `878c98a` serves configured Testnet UI; `.env.production` supplies public defaults; Vercel project env vars not set because CLI/API auth unavailable |
 | CI | Configured | verify on push/PR; manual Testnet E2E workflow with evidence artifacts |
 | Error monitoring / CSP | Not configured | No Sentry/telemetry; security headers/CSP must be set at hosting/CDN layer |
 | Dependency health | Residual risk | Non-breaking audit fix applied; residual high advisories require breaking Next 16 upgrade or upstream SDK dependency update |
 
 ## Remaining blockers / limitations
 
-1. **Live Vercel deployment is stale/unconfigured** (shows contract not configured). Must set env vars and redeploy, then re-verify live URL.
+1. **Vercel project env vars not set via API:** live deployment is configured through committed public `.env.production` defaults and verified live. Because no Vercel CLI/API credentials exist in this environment, dashboard/CLI env vars were not written; set them when authenticated if provider-side configuration management is required (they override `.env.production`).
 2. **Residual dependency advisories:** Next 15 nested `postcss` high (fix requires Next 16), transitive `toml` under `@stellar/stellar-sdk` high (no fix; upstream SDK update), dev-only Vitest/tinypool advisories. No known runtime exploit in current usage; tracked in security review.
 3. **No production error monitoring or CSP/security headers:** configure hosting/CDN headers and decide on privacy-compatible monitoring before real-user production use.
 4. **Partial multi-transaction deployment:** failure reports created vault id and hash, but the wizard does not automatically resume remaining setup steps.
@@ -48,4 +48,4 @@ Verified on 2026-12-15 in `HeirVault-app` only:
 
 **FUNCTIONAL TESTNET FRONTEND**
 
-Justification: the transformed frontend builds cleanly, passes 197 unit/component tests, passes a real-browser Playwright lifecycle against the deployed Stellar Testnet contract with independent owner/guardian/keeper/beneficiary actors (14 real transaction hashes, exact claim/balance checks), and passes 27 responsive/keyboard/landmark smoke checks with zero overflow or page errors. It is not rated **PRODUCTION READY** because the actual live Vercel deployment currently serves an older unconfigured build, production security headers/error monitoring are not configured, and residual high dependency advisories remain in transitive packages.
+Justification: the transformed frontend builds cleanly, passes 197 unit/component tests, passes a real-browser Playwright lifecycle against the deployed Stellar Testnet contract with independent owner/guardian/keeper/beneficiary actors (14 real transaction hashes, exact claim/balance checks), passes 27 responsive/keyboard/landmark smoke checks with zero overflow or page errors, and the fresh Vercel production deployment is live-verified configured against Testnet vault #13. It is not rated **PRODUCTION READY** because Vercel project-level env vars were not set through the API (public `.env.production` defaults are used instead), production security headers/error monitoring are not configured, and residual high dependency advisories remain in transitive packages.

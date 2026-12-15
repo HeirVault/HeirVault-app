@@ -214,7 +214,7 @@ docs/                  # audits, reviews, benchmark, test/deployment/readiness r
 
 ## Deployment
 
-Build-time environment variables must be set in the hosting provider (for Vercel, Project Settings → Environment Variables). The repository's existing Vercel project is `heir-vault-app` (production URL `https://heir-vault-app.vercel.app`). A live check on 2026-12-15 found that URL still serving an older build with **Contract: not configured** — set the environment variables below and trigger a fresh production deployment, then verify the banner shows `Connected to Stellar Testnet` with the contract id. See [FRONTEND_DEPLOYMENT_REPORT.md](docs/FRONTEND_DEPLOYMENT_REPORT.md). Minimum production configuration:
+Build-time environment variables can be set in the hosting provider (for Vercel, Project Settings → Environment Variables) and override the committed public defaults in `.env.production`, which mirror the Testnet values above. The repository's existing Vercel project is `heir-vault-app` (production URL `https://heir-vault-app.vercel.app`). A fresh production deployment from commit `878c98a` completed on 2026-12-15; live verification confirmed `/` and `/verify/13` return 200, show `Connected to Stellar Testnet` with contract `CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS`, render vault #13 as `Completed`, and emit no browser page errors. No Vercel credentials were available in this environment to write project-level env vars through the API, so dashboard/CLI vars remain the override path for future configuration changes. See [FRONTEND_DEPLOYMENT_REPORT.md](docs/FRONTEND_DEPLOYMENT_REPORT.md). Minimum production configuration:
 
 ```env
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
