@@ -16,11 +16,9 @@ const eslintConfig = [
       ".next/**",
       "node_modules/**",
       "coverage/**",
+      "test-results/**",
+      "playwright-report/**",
       "next-env.d.ts",
-      // Local clones of the two repositories under audit. They are vendored
-      // for reference and are not part of this application's source.
-      "heirvault-app-local/**",
-      "heirvault-contracts-local/**",
     ],
   },
 ];

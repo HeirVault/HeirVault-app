@@ -12,18 +12,21 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "npm run typecheck && npm run lint && npm run test"
+    "verify": "npm run typecheck && npm run lint && npm run test",
+    "test:e2e": "playwright test",
+    "test:all": "npm run test && npm run test:e2e"
   },
   "dependencies": {
     "@stellar/freighter-api": "^4.0.0",
     "@stellar/stellar-sdk": "^13.1.0",
-    "heirvault-sdk": "file:./vendor/heirvault-sdk-0.1.0.tgz",
+    "heirvault-sdk": "file:vendor/heirvault-sdk-0.1.0.tgz",
     "next": "^15.5.27",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
@@ -40,5 +43,8 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.3",
     "vitest": "^3.0.4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

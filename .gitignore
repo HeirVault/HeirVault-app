@@ -38,3 +38,7 @@ yarn-error.log*
 # vault dev fixtures persisted in the browser are not files, but keep any
 # locally exported fixtures out of the repository
 /fixtures/*.local.json
+
+# playwright artifacts
+/test-results/
+/playwright-report/
