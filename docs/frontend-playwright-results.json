@@ -1,0 +1,284 @@
+{
+  "config": {
+    "argv": [
+      "/usr/local/share/nvm/versions/node/v24.22.2/bin/node",
+      "/workspaces/HeirVault-app/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/workspaces/HeirVault-app/playwright.config.ts",
+    "rootDir": "/workspaces/HeirVault-app/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/workspaces/HeirVault-app/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/workspaces/HeirVault-app/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 480000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/workspaces/HeirVault-app/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "/workspaces/HeirVault-app/e2e",
+        "snapshotDir": "/workspaces/HeirVault-app/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.spec.ts",
+        "timeout": 480000,
+        "use": {
+          "baseURL": "http://127.0.0.1:3105",
+          "actionTimeout": 30000,
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "video": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "docs/frontend-playwright-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.66.0",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run build && npm run start -- --port 3105",
+      "url": "http://127.0.0.1:3105",
+      "reuseExistingServer": false,
+      "timeout": 180000,
+      "env": {
+        "NEXT_PUBLIC_STELLAR_NETWORK": "testnet",
+        "NEXT_PUBLIC_STELLAR_RPC_URL": "https://soroban-testnet.stellar.org",
+        "NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID": "CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS",
+        "NEXT_PUBLIC_USDC_CONTRACT_ID": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "NEXT_PUBLIC_USDC_SYMBOL": "XLM",
+        "NEXT_PUBLIC_USDC_DECIMALS": "7",
+        "NEXT_PUBLIC_EXPLORER_BASE_URL": "https://stellar.expert/explorer/testnet",
+        "NEXT_PUBLIC_ENABLE_DEV_FIXTURES": "false"
+      }
+    }
+  },
+  "suites": [
+    {
+      "title": "full-lifecycle.spec.ts",
+      "file": "full-lifecycle.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "full 9-step vault lifecycle on Stellar Testnet with independent owner, guardian, keeper and beneficiary actors",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 480000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/workspaces/HeirVault-app/e2e/full-lifecycle.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 132543,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "fund ephemeral owner, beneficiaries, guardians and keeper accounts",
+                      "duration": 6449
+                    },
+                    {
+                      "title": "owner connects wallet and completes the vault creation wizard with validation feedback",
+                      "duration": 37960
+                    },
+                    {
+                      "title": "owner funds the vault via top-up UI and a rejected wallet signature never reports success",
+                      "duration": 4423
+                    },
+                    {
+                      "title": "owner check-in succeeds and persists a confirmed transaction",
+                      "duration": 678
+                    },
+                    {
+                      "title": "premature activation fails cleanly and a stranger cannot claim or manage the vault",
+                      "duration": 35672
+                    },
+                    {
+                      "title": "two independent guardian wallets approve activation",
+                      "duration": 19781
+                    },
+                    {
+                      "title": "independent keeper activates the vault without being owner or guardian",
+                      "duration": 9490
+                    },
+                    {
+                      "title": "both beneficiaries independently claim their exact allocations",
+                      "duration": 14715
+                    },
+                    {
+                      "title": "verify final on-chain accounting, balances and completed UI",
+                      "duration": 1663
+                    }
+                  ],
+                  "startTime": "2026-12-15T23:30:09.458Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspaces/HeirVault-app/e2e/full-lifecycle.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2639a88ddc4afd209b13-386acec5163bb94d9bc0",
+          "file": "full-lifecycle.spec.ts",
+          "line": 87,
+          "column": 1
+        },
+        {
+          "title": "wrong-network wallet is warned and blocked from signing",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 480000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/workspaces/HeirVault-app/e2e/full-lifecycle.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 9643,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T23:32:22.326Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspaces/HeirVault-app/e2e/full-lifecycle.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2639a88ddc4afd209b13-83d9bb700fd44853874c",
+          "file": "full-lifecycle.spec.ts",
+          "line": 429,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T23:29:20.063Z",
+    "duration": 192310.302,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

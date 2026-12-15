@@ -1,0 +1,241 @@
+{
+  "suite": "heirvault-app/playwright-e2e",
+  "recorded_at": "2026-12-15T23:32:32.083Z",
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "contract_id": "CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS",
+  "contract_wasm_sha256": "152c40863131c671cf28dfc414ea6f54005c5c69b83b4002dafe347aacd3a3af",
+  "contract_build_version": "0.1.0",
+  "contract_abi_version": "1.0.0",
+  "asset_contract_id": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "roles": {
+    "owner": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG",
+    "heir_a": "GA5IKH5DG3FSXQ3DDBG63LH7CSRUEWAPYU3ZCMSBEMTRGRVDWDIILW4U",
+    "heir_b": "GAAFMVNTJCTLQW6JCN3M4E67RBZDP6AE6NK2BP4MWSLAL4ZTJB75VDBX",
+    "guardian_1": "GA47ZVLO5IW4FK2MDHQCQVQ75RUBVQVY3YCH54UQTT5CGK5Y2YUVIVYA",
+    "guardian_2": "GDWCDJAIE4RVPQC4UYJ67ZIUV6KKIDORTNAL45FTN3BEIOCSPT2LD3FN",
+    "keeper": "GBDDGJEAPAZ4SYP46MDFZIOAFVT6XG727YDNB3G2ITAOWKHB2IT4K4O6"
+  },
+  "vault_id": "13",
+  "wallet_transactions": [
+    {
+      "role": "owner",
+      "tx_hash": "55c572c69bd665cdf0c5279d15f7af0c939270d3796977779a8101ae7c386c06",
+      "method": "create_vault",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "37122de84fc92af2b82685519abc740685750a85950c6d5fac1a48105503b2d2",
+      "method": "add_beneficiary",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "5bdd6753999b04c1f8afdaf2b4c8534a8ff70ac7d95582c9450c567635428806",
+      "method": "add_beneficiary",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "bf2e79e13402b81c77b4f98a99a53057f36b8b00c58fadcdfcc8fc0ae438b97b",
+      "method": "add_guardian",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "fd97ca2616ee19688e8a22f3ba3af34ec0960fb2b7cd3998b266f872d6dcbd2e",
+      "method": "add_guardian",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "dc0739bc8c0e8ff2f105e7ebb00c26643e89197ecdf142e12f73c08cadcd57ac",
+      "method": "set_guardian_threshold",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "968c4b77b9a933cbce8deb866fe781c6771dc6a81931aa7e346487ee16267b72",
+      "method": "deposit",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "e98ac1b9438390a786ea6c9482e54a176112a5278a32015b92ab7691a27dfeff",
+      "method": "deposit",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "owner",
+      "tx_hash": "6a7cbdbc7fe3db66591314a8034c89f63a1bdacb9dd49101ef9bcc16b06b3654",
+      "method": "check_in",
+      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+    },
+    {
+      "role": "guardian_1",
+      "tx_hash": "b921c3e5a12f89e9677995b3c85a033c739a8b60987e0e688c929e3f8445c9f1",
+      "method": "guardian_approve",
+      "role_address": "GA47ZVLO5IW4FK2MDHQCQVQ75RUBVQVY3YCH54UQTT5CGK5Y2YUVIVYA"
+    },
+    {
+      "role": "guardian_2",
+      "tx_hash": "c51941a4abb2b19f63bbc50de9da29f7223127d9b0c31df56c9bddcd8248ea9b",
+      "method": "guardian_approve",
+      "role_address": "GDWCDJAIE4RVPQC4UYJ67ZIUV6KKIDORTNAL45FTN3BEIOCSPT2LD3FN"
+    },
+    {
+      "role": "keeper",
+      "tx_hash": "29eb6df19aaf201f6411a767068600d50fd75969ae57acc389a9a94117c2670f",
+      "method": "activate_vault",
+      "role_address": "GBDDGJEAPAZ4SYP46MDFZIOAFVT6XG727YDNB3G2ITAOWKHB2IT4K4O6"
+    },
+    {
+      "role": "heir_a",
+      "tx_hash": "002d3e81bc87d5be670fa6c8090e843bd59f65abf7f815dc71c3bcb1f4dcf1eb",
+      "method": "claim",
+      "role_address": "GA5IKH5DG3FSXQ3DDBG63LH7CSRUEWAPYU3ZCMSBEMTRGRVDWDIILW4U"
+    },
+    {
+      "role": "heir_b",
+      "tx_hash": "6fae14d540f73f5a0ad18ab58cb8b402d0df5d946d0efd57e69024dc458bae61",
+      "method": "claim",
+      "role_address": "GAAFMVNTJCTLQW6JCN3M4E67RBZDP6AE6NK2BP4MWSLAL4ZTJB75VDBX"
+    }
+  ],
+  "checks": [
+    {
+      "name": "wizard created on-chain vault id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "name": "initial wizard deposit succeeded",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "name": "rejected signature did not create a transaction",
+      "expected": 7,
+      "actual": 7,
+      "passed": true
+    },
+    {
+      "name": "premature activation left vault active",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "name": "vault activated on-chain before claims",
+      "expected": "Activated",
+      "actual": "Activated",
+      "passed": true
+    },
+    {
+      "name": "vault balance before claims",
+      "expected": "250000000",
+      "actual": "250000000",
+      "passed": true
+    },
+    {
+      "name": "final vault status",
+      "expected": "Completed",
+      "actual": "Completed",
+      "passed": true
+    },
+    {
+      "name": "final vault balance",
+      "expected": "0",
+      "actual": "0",
+      "passed": true
+    },
+    {
+      "name": "final total claimed",
+      "expected": "250000000",
+      "actual": "250000000",
+      "passed": true
+    },
+    {
+      "name": "heir A balance delta within entitlement net of fee",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "name": "heir B balance delta within entitlement net of fee",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "name": "heir A claimed amount",
+      "expected": "175000000",
+      "actual": "175000000",
+      "passed": true
+    },
+    {
+      "name": "heir B claimed amount",
+      "expected": "75000000",
+      "actual": "75000000",
+      "passed": true
+    },
+    {
+      "name": "browser page errors",
+      "expected": 0,
+      "actual": 0,
+      "passed": true
+    }
+  ],
+  "failed_scenarios": [
+    {
+      "name": "wizard rejects unallocated shares",
+      "expected": "Allocations must total exactly 100%",
+      "observed": "Total must equal 100%\n\nAllocations currently total 70% of 100%. The vault cannot be created until the shares sum to exactly 100%."
+    },
+    {
+      "name": "wallet signature rejection surfaces honestly",
+      "expected": "Signature rejected; no balance change",
+      "observed": "UI showed 'Signature rejected' and balance remained 20 XLM"
+    },
+    {
+      "name": "activation before guardian threshold is rejected",
+      "expected": "Contract rejects with NotEligible (#34)",
+      "observed": "Transaction failed"
+    },
+    {
+      "name": "beneficiary cannot claim before activation",
+      "expected": "Claim disabled, status Not yet eligible",
+      "observed": "Claim assets button disabled and status badge Not yet eligible"
+    },
+    {
+      "name": "wrong network wallet refuses to submit",
+      "expected": "UI warns about wrong network and blocks transaction",
+      "observed": "Transaction failed"
+    }
+  ],
+  "final_state": {
+    "vault_status": "Completed",
+    "vault_balance": "0",
+    "vault_balance_display": "0 XLM",
+    "total_claimed": "250000000",
+    "total_claimed_display": "25 XLM",
+    "heir_a_balance_before": "100000000000",
+    "heir_a_balance_after": "100174990704",
+    "heir_a_delta": "174990704",
+    "heir_a_claim_amount": "175000000",
+    "heir_b_balance_before": "100000000000",
+    "heir_b_balance_after": "100074990349",
+    "heir_b_delta": "74990349",
+    "heir_b_claim_amount": "75000000"
+  },
+  "summary": {
+    "wallet_transactions_signed": 14,
+    "checks_passed": 14,
+    "checks_total": 14,
+    "failed_scenarios_recorded": 5,
+    "failed_checks": []
+  }
+}

@@ -1,319 +1,232 @@
-# HeirVault-app
+# HeirVault App
 
-A Stellar/Soroban frontend for HeirVault: an on-chain inheritance vault where assets (e.g. USDC) are released to beneficiaries after the owner misses a periodic check-in and a grace period elapses.
+Next.js frontend for **HeirVault**, a Stellar/Soroban inheritance vault: owners lock an asset, name beneficiaries and optional guardians, and prove liveness with periodic check-ins. If the configured activation conditions are met, beneficiaries claim their on-chain allocations directly from the contract.
 
-This repository is the **frontend web application** for HeirVault. It is a Next.js app that connects to Stellar/Soroban via a Freighter wallet, reads a deployed HeirVault Soroban contract, and lets owners create vaults, configure beneficiaries and guardians, perform check-ins, and let beneficiaries claim once activation conditions are met.
+This repository is **only the frontend**. The on-chain contract and the TypeScript SDK live in separate repositories:
 
-> **Separation of concerns.** The Soroban Vault *contract* (Rust/Soroban) is maintained separately. This repo contains the web app that talks to a deployed contract. If you are looking for the contract source, it lives in a separate repository.
+- Contracts: <https://github.com/HeirVault/heirvault-contracts>
+- SDK: <https://github.com/HeirVault/heirvault-sdk> (vendored tarball at `vendor/heirvault-sdk-0.1.0.tgz`)
+- Frontend: <https://github.com/HeirVault/HeirVault-app>
 
----
+The app is non-custodial. It never requests, stores or transmits private keys or seed phrases; Freighter signs transactions locally.
 
-## Project snapshot (this repository)
+## Features
 
-- **Type:** Next.js web application (App Router, React 19, TypeScript).
-- **Current branch state:** `main` is currently at commit `0893cd1e` ("Implement Soroban Vault read mapping in the repository"). That is the **restored, intact frontend** for this session.
-- **Remote divergence:** `origin/main` currently points at a later commit (`14d23830`). Local `main` is ahead by 3 and behind by 9 relative to `origin/main` as of this write-up. The remote still contains the cleanup commits that were stripped from local history during restore. If you want `origin/main` to match this restored frontend, that requires a force push and should only be done with explicit approval.
-- **Deploy status:** This frontend has been deployed to Vercel as a **production** deployment. See [Deployment](#deployment) for the live URL.
+- **Owner:** create a vault with an 8-step wizard (details, asset/deposit, beneficiaries, shares, guardians, activation policy, review, confirmation), top up the vault, check in, cancel, and withdraw remaining funds after cancellation.
+- **Beneficiary:** discover vaults where the connected wallet is a beneficiary, review allocation/eligibility, and claim after activation.
+- **Guardian:** open a shared vault link and approve activation with an independent wallet.
+- **Public verification:** wallet-free read of a vault's on-chain state at `/verify/[id]`.
+- **Operations:** dashboard totals, filters, recent activity, beneficiary assignments, transaction history with explorer links, wallet network guard, refresh/copy/disconnect controls, and honest transaction phases.
+- **On-chain writes:** all contract writes go through the official `heirvault-sdk` client (`createVault`, `deposit`, `addBeneficiary`, `updateBeneficiary`, `removeBeneficiary`, `addGuardian`, `removeGuardian`, `setGuardianThreshold`, `guardianApprove`, `checkIn`, `activateVault`, `cancelVault`, `withdraw`, `claim`). Success is shown only after RPC confirms the transaction.
 
----
+## Routes
 
-## What this app does
-
-- **Vault creation:** Owners build a vault through a wizard (info, asset, beneficiaries, guardians, activation, review) and then sign a single Soroban transaction that deploys/initializes the vault and moves the asset into it.
-- **Read vaults:** The app reads vault state from the HeirVault contract (`get_vault` / `list_vaults_by_owner`) and maps the contract return value into the frontend domain model. Contract reads are simulated locally only when there is no deployed contract configured — the app does not fabricate on-chain state.
-- **Check-ins:** Owners can record check-ins to reset the activation timer.
-- **Beneficiaries:** Named beneficiaries are shown their eligibility/claim status and can claim once the vault is activated and conditions are met.
-- **Guardians:** Guardians can approve/reject as required by the vault configuration.
-- **Verification:** A vault/identity can be looked up by identifier to see what the app can read for it in the current environment.
-
----
-
-## Repositories / components
-
-This project is the **frontend**. A full HeirVault system also includes:
-
-- **Soroban contract** — the on-chain vault logic (Rust/Soroban). Separate repository.
-- **This frontend** — the Next.js web app (`heirvault-app`) that wallet-users interact with.
-
-If a piece is missing (for example the contract repo), treat it as out of scope for this repository.
-
----
+| Route | Description |
+|---|---|
+| `/` | Landing page: lifecycle, roles, security summary, FAQ preview |
+| `/how-it-works` | Lifecycle phases, roles and wallet-signed flow |
+| `/security` | Security practices and reporting |
+| `/faq` | Frequently asked questions |
+| `/docs` | Setup, environment variables and repository links |
+| `/privacy` | Client-side storage, public chain data and third parties |
+| `/terms` | Non-custodial terms and network risk disclosure |
+| `/dashboard` | Owned vaults, stats, filters, recent activity, beneficiary assignments |
+| `/vault/new` | Vault creation wizard and deployment |
+| `/vault/[id]` | Vault detail: overview, beneficiaries, guardians, check-in, deposit, withdraw, management, history |
+| `/beneficiaries` | Owner beneficiary management (add/update/remove allocations on-chain) |
+| `/inherit/[id]` | Beneficiary claim page |
+| `/verify` | Vault id entry for public verification |
+| `/verify/[id]` | Public, wallet-free vault view |
 
 ## Tech stack
 
-- **Framework:** Next.js 15 (App Router).
-- **UI:** React 19 + TypeScript, Tailwind CSS, custom UI component library under `src/components/ui`.
-- **Blockchain:** Stellar/Soroban via `heirvault-sdk`, `@stellar/stellar-sdk` and `@stellar/freighter-api`. All contract invocations, XDR serialization, error handling, and transaction lifecycle phases (simulate → prepare → authorize → submit → confirm) are driven through `heirvault-sdk`. Wallet connection via Freighter.
-- **Testing:** Vitest for unit tests; React Testing Library for component/hook tests.
-- **Lint/Type:** ESLint + TypeScript (`tsc --noEmit`).
+- Next.js 15 App Router, React 19, TypeScript (strict)
+- Tailwind CSS 3 with the `hv-*` design system and accessibility utilities
+- `heirvault-sdk` (official SDK), `@stellar/stellar-sdk`, `@stellar/freighter-api`
+- Vitest + React Testing Library + jsdom for unit/component tests
+- Playwright + Chromium for real-browser Testnet E2E
 
-### Key workspace areas
+## Getting started
 
-- `src/app/` — Next.js App Router pages: home, dashboard, beneficiaries, vault list/detail/new, inherit, verify.
-- `src/components/` — UI primitives plus domain components for beneficiaries, claims, dashboard, guardians, layout, vault (including the multi-step vault wizard), and wallet connection.
-- `src/hooks/` — `useVault`, `useWallet`, `useBeneficiaries`, `useCountdown`.
-- `src/lib/` — shared helpers (`cn`, `format`), Stellar/Soroban client/contract/explorer/network/transactions/wallet, and vault domain logic (`types`, `calculations`, `validation`, `repository`, `mock-data`, `strkey`, `test-factories`).
+### Requirements
 
----
-
-## Repository restore note
-
-This frontend was restored from an earlier intact commit during this session because the working tree had been emptied by a series of cleanup commits. Restoring did **not** change the app code itself — it recovered the files that existed at the last intact commit.
-
-If you are reading this README as the single source of truth for repo state, treat the git history as authoritative for what changed and when. The notes here about "current branch state" and "remote divergence" reflect the state at the time of writing and may differ after further pushes or resets.
-
----
-
-## Getting started (local)
-
-### Prerequisites
-
-- Node.js (this project was built/tested with a recent Node version; Vercel built it successfully with the CLI-built image). If you want to pin a Node version for local reproducibility, add `engines.node` to `package.json` or a `.nvmrc`.
-- npm (used by this project's lockfile).
-
-### Install
+- Node.js 20+ (see `.nvmrc`)
+- npm
 
 ```bash
-git clone <repo-url>
-cd <project-root>
 npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-### Configure environment
+The default `.env.example` points at the verified Testnet deployment in `contracts/deployed-testnet.json`:
 
-Copy `.env.example` to `.env.local` and fill in the values you need:
+- Network: Stellar Testnet (`Test SDF Network ; September 2015`)
+- RPC: `https://soroban-testnet.stellar.org`
+- Contract: `CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS`
+- Native XLM SAC: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` (7 decimals)
+
+### Environment variables
+
+All variables are public `NEXT_PUBLIC_*` build-time configuration. Never place secret keys, seed phrases, API secrets or privileged credentials in them.
+
+| Variable | Purpose | Default in `.env.example` |
+|---|---|---|
+| `NEXT_PUBLIC_STELLAR_NETWORK` | `testnet`, `mainnet`, `futurenet`, `standalone` | `testnet` |
+| `NEXT_PUBLIC_STELLAR_RPC_URL` | Soroban RPC endpoint | Testnet RPC |
+| `NEXT_PUBLIC_STELLAR_HORIZON_URL` | Horizon endpoint | Testnet Horizon |
+| `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE` | Passphrase override (standalone/custom) | blank (network default) |
+| `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` | Deployed HeirVault contract (`C…`) | Verified Testnet contract |
+| `NEXT_PUBLIC_USDC_CONTRACT_ID` | Asset SAC contract (`C…`) | Native XLM SAC on Testnet |
+| `NEXT_PUBLIC_USDC_SYMBOL` | Asset symbol shown in UI | `XLM` |
+| `NEXT_PUBLIC_USDC_DECIMALS` | Asset decimals | `7` |
+| `NEXT_PUBLIC_EXPLORER_BASE_URL` | Explorer base URL | `https://stellar.expert/explorer/testnet` |
+| `NEXT_PUBLIC_EXPLORER_TX_PATH` | Transaction path segment | `/tx` |
+| `NEXT_PUBLIC_EXPLORER_ACCOUNT_PATH` | Account path segment | `/account` |
+| `NEXT_PUBLIC_EXPLORER_CONTRACT_PATH` | Contract path segment | `/contract` |
+| `NEXT_PUBLIC_ENABLE_DEV_FIXTURES` | Local fixtures when no contract is configured | `false` (set `true` for local UI demos) |
+
+Development fixtures are clearly labelled and only used when no real contract is configured and the flag is enabled. On-chain actions never fabricate success: an unconfigured or malformed contract id produces a `not-configured` state.
+
+## Verification and tests
 
 ```bash
-cp .env.example .env.local
+npm run verify      # typecheck + lint + unit/component tests
+npm run build       # production build
+npm run test:e2e    # Playwright real-browser lifecycle against Stellar Testnet
 ```
 
-**Minimal config to run the app locally (no real contract):**
+`npm run test:e2e` builds and starts the production app, funds ephemeral Friendbot accounts, connects independent owner/beneficiary/guardian/keeper wallets through a protocol-level Freighter shim, and records actual hashes/checks in `docs/frontend-e2e-evidence.json` and `docs/frontend-playwright-results.json`. It requires network access to Testnet RPC/Horizon/Friendbot. Chromium system dependencies can be installed with `npx playwright install --with-deps chromium`.
+
+The opt-in live read smoke test runs with:
+
+```bash
+HEIRVAULT_E2E=1 npm test -- src/lib/stellar/testnet-e2e.test.ts
+```
+
+Latest verified local results (2026-12-15): `npm run verify` passed (18 files, 197 tests passed, 3 opt-in live tests skipped); `npm run build` passed; `npm run test:e2e` passed 2/2 Playwright tests (3.2 m, 14 confirmed Testnet transactions on vault #13, all 14 evidence checks green). See [FRONTEND_TEST_REPORT.md](docs/FRONTEND_TEST_REPORT.md) and the evidence JSON files.
+
+## Wallet support
+
+Freighter is the supported wallet (via `@stellar/freighter-api`). The wallet adapter requests only the public address and transaction signatures. If the wallet is on a different network than the app configuration, a persistent wrong-network warning is shown and write preflight blocks transactions.
+
+Guardian discovery uses a shared vault link: there is no on-chain reverse index by guardian address, so an owner shares `/vault/[id]` with each guardian, who connects an authorized wallet and approves.
+
+### Wallet setup
+
+1. Install the [Freighter](https://www.freighter.app/) browser extension and create or import a Stellar account.
+2. Switch Freighter to **Testnet** (or the network configured by `NEXT_PUBLIC_STELLAR_NETWORK`).
+3. Fund the Testnet account with Friendbot if needed (`https://friendbot.stellar.org/?addr=G...`).
+4. Open the app and click **Connect wallet**; approve the public-address request. The app never asks for a seed phrase or private key.
+
+## Testnet setup
+
+`.env.example` already points to the verified Testnet contract and native XLM SAC in `contracts/deployed-testnet.json`. Copy it to `.env.local` and restart the dev server after changing any `NEXT_PUBLIC_*` value (they are inlined at build/start time). To verify the deployment independently, open `/verify/[id]` or run:
+
+```bash
+HEIRVAULT_E2E=1 npm test -- src/lib/stellar/testnet-e2e.test.ts
+```
+
+## SDK integration
+
+All contract writes go through the official `heirvault-sdk` client constructed in `src/lib/sdk/heirvault.ts`; no React component builds raw contract operations. Contract reads are simulated with SDK helpers in `src/lib/stellar/contract.ts`, which decodes contract values into the frontend's domain types and preserves contract error codes. Create, deposit, beneficiary/guardian management, check-in, activation, cancellation, withdrawal and claims use the matching SDK client methods.
+
+The SDK is consumed as the vendored tarball `vendor/heirvault-sdk-0.1.0.tgz` via `file:` so CI and Vercel builds do not require registry or GitHub package credentials. Update the tarball only from an authorized `heirvault-sdk` release.
+
+## User journeys
+
+- **Owner:** connect Freighter → create a vault in the 8-step wizard (wallet signs create, beneficiary/guardian setup, threshold and deposit transactions) → monitor on `/dashboard` or `/vault/[id]` → check in before the deadline → top up, manage beneficiaries on `/beneficiaries`, cancel and withdraw if needed.
+- **Beneficiary:** connect the beneficiary wallet → see assigned vaults on `/dashboard` or open `/inherit/[id]` → claim the exact allocation after the vault is triggered on-chain.
+- **Guardian:** open the shared `/vault/[id]` link → connect a guardian wallet → approve activation → anyone may submit the permissionless activation transaction once conditions are met.
+- **Public verifier:** open `/verify` or `/verify/[id]` without a wallet to read public on-chain state.
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| **Not configured** banner or disabled actions | `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` is missing/malformed; set it from `.env.example` and rebuild/restart |
+| Wrong-network warning | Freighter is on a different passphrase than the app; switch the wallet network or update `NEXT_PUBLIC_STELLAR_NETWORK` |
+| "Vault not found" on a shared link | The id does not exist on the configured network/contract; confirm the link and network |
+| Transaction failed with insufficient balance | Fund the wallet with Testnet XLM (fees/reserve) and the vault asset, then retry |
+| Wallet extension not detected | Install/enable Freighter and reload the page |
+| E2E fails before signing | Check network access to Soroban Testnet RPC/Horizon/Friendbot and run `npx playwright install --with-deps chromium` |
+| Partial setup failure during vault creation | The created on-chain vault id is reported with the confirmed hash; open `/vault/[id]` to inspect state and finish remaining setup manually |
+
+## Security limitations
+
+- The frontend is non-custodial and never requests, stores or logs seed phrases or private keys; Freighter holds keys and signs locally. Never place secrets in `NEXT_PUBLIC_*` variables.
+- Client-side validation and status display are presentation only; the Soroban contract is the final authority for ownership, allocations, activation and claims. The UI distinguishes "conditions met" from on-chain `Activated`.
+- Local vault labels, descriptions and transaction history are plaintext browser storage overlay data; only addresses, allocations, approvals and balances are on-chain. Clearing browser storage loses local metadata/history.
+- Guardian discovery uses a shared `/vault/[id]` link because there is no on-chain reverse index by guardian address.
+- A multi-transaction deployment that fails partway leaves the created vault on-chain and reports its id/hash, but remaining setup steps are not automatically resumed.
+- `next.config.ts` does not define a full CSP/HSTS/Referrer-Policy; configure security headers at the hosting/CDN layer before production launch.
+- Residual transitive dependency advisories and dev-tooling advisories are tracked in [FRONTEND_SECURITY_REVIEW.md](docs/FRONTEND_SECURITY_REVIEW.md).
+
+## Contributing
+
+1. Work from an issue or scoped task; keep contract/SDK changes in their own repositories.
+2. Create a branch, make focused changes and add/update tests for behavior changes.
+3. Run `npm run verify` and `npm run build` before opening a PR; run `npm run test:e2e` for on-chain flow changes.
+4. Do not commit secrets, `.env.local`, private keys or generated artifacts (`test-results/`, `.next/`, `tsconfig.tsbuildinfo`).
+5. Keep documentation and `docs/frontend-e2e-evidence.json` synchronized with verified results.
+
+## Screenshots
+
+This repository does not currently ship static screenshot assets. Run `npm run dev` locally (or with `NEXT_PUBLIC_ENABLE_DEV_FIXTURES=true` for a clearly labelled fixture demo without a contract) to view the landing, dashboard, vault creation wizard, vault detail and public verification pages.
+
+## Project structure
+
+```
+src/
+  app/                 # App Router pages and route chrome
+  components/
+    beneficiaries/     # allocation editor/list/manager
+    claims/            # beneficiary claim experience
+    dashboard/         # stats and recent activity
+    guardians/         # approval panel, form, list
+    layout/            # header, footer, status banners
+    ui/                # design-system primitives
+    vault/             # detail panels, wizard, list/filter/status
+    wallet/            # connection modal, indicator, gate, network badge
+  hooks/               # useVault, useWallet, useBeneficiaries, useCountdown, useBeneficiaryVaults
+  lib/
+    sdk/               # official SDK client factory
+    stellar/           # network/config/contract decode/explorer/transactions/wallet
+    vault/             # domain types, calculations, validation, repository, fixtures
+contracts/             # deployed Testnet manifest and contract spec snapshot
+e2e/                   # Playwright Testnet lifecycle suite and support
+docs/                  # audits, reviews, benchmark, test/deployment/readiness reports
+```
+
+## Documentation
+
+- [Frontend architecture and component inventory](docs/FRONTEND_ARCHITECTURE.md)
+- [Repository cleanup report](docs/FRONTEND_REPOSITORY_CLEANUP_REPORT.md)
+- [Baseline audit](docs/FRONTEND_BASELINE_AUDIT.md)
+- [Security review](docs/FRONTEND_SECURITY_REVIEW.md)
+- [Privacy review](docs/FRONTEND_PRIVACY_REVIEW.md)
+- [Test report](docs/FRONTEND_TEST_REPORT.md)
+- [SoroWill benchmark](docs/SOROWILL_FRONTEND_BENCHMARK.md)
+- [Deployment report](docs/FRONTEND_DEPLOYMENT_REPORT.md)
+- [Production readiness](docs/FRONTEND_PRODUCTION_READINESS.md)
+- [Compatibility](docs/COMPATIBILITY.md)
+- [Release notes](docs/RELEASE.md)
+
+## Deployment
+
+Build-time environment variables must be set in the hosting provider (for Vercel, Project Settings → Environment Variables). The repository's existing Vercel project is `heir-vault-app` (production URL `https://heir-vault-app.vercel.app`). A live check on 2026-12-15 found that URL still serving an older build with **Contract: not configured** — set the environment variables below and trigger a fresh production deployment, then verify the banner shows `Connected to Stellar Testnet` with the contract id. See [FRONTEND_DEPLOYMENT_REPORT.md](docs/FRONTEND_DEPLOYMENT_REPORT.md). Minimum production configuration:
 
 ```env
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
 NEXT_PUBLIC_STELLAR_RPC_URL=https://soroban-testnet.stellar.org
 NEXT_PUBLIC_STELLAR_HORIZON_URL=https://horizon-testnet.stellar.org
-NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID=
-NEXT_PUBLIC_USDC_CONTRACT_ID=
-NEXT_PUBLIC_USDC_SYMBOL=USDC
+NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID=CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS
+NEXT_PUBLIC_USDC_CONTRACT_ID=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+NEXT_PUBLIC_USDC_SYMBOL=XLM
 NEXT_PUBLIC_USDC_DECIMALS=7
 NEXT_PUBLIC_EXPLORER_BASE_URL=https://stellar.expert/explorer/testnet
-NEXT_PUBLIC_EXPLORER_TX_PATH=/tx
-NEXT_PUBLIC_EXPLORER_ACCOUNT_PATH=/account
-NEXT_PUBLIC_EXPLORER_CONTRACT_PATH=/contract
-NEXT_PUBLIC_ENABLE_DEV_FIXTURES=true
+NEXT_PUBLIC_ENABLE_DEV_FIXTURES=false
 ```
-
-With `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` left blank and `NEXT_PUBLIC_ENABLE_DEV_FIXTURES=true`, the app runs in a clearly-labelled development-data mode using in-memory/localStorage fixtures. On-chain actions are disabled until a contract is configured.
-
-**To enable real on-chain actions**, set `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` (and `NEXT_PUBLIC_USDC_CONTRACT_ID` for the supported asset) to real deployed contract IDs for the network you selected.
-
-### Run locally
-
-```bash
-npm run dev
-```
-
-The app runs locally for development. The default port is the Next.js default (`http://localhost:3000`).
-
-### Verify the codebase
-
-```bash
-npm run verify
-# runs: typecheck && lint && test
-
-# or run individually:
-npm run typecheck
-npm run lint
-npm run test
-npm run test:watch
-```
-
-### Build
-
-```bash
-npm run build
-npm run start   # serve the production build locally
-```
-
----
-
-## Environment variables
-
-All environment variables used by the app are **public** (prefixed with `NEXT_PUBLIC_`). None of them are secrets. Do **not** put private keys, seed phrases, or RPC auth tokens in `.env.local` unless you understand the exposure risk and the app's build-time/runtime behavior.
-
-| Variable | Purpose | Example | Required? |
-|---|---|---|---|
-| `NEXT_PUBLIC_STELLAR_NETWORK` | Stellar network id (`testnet`, `mainnet`, `futurenet`, `standalone`). | `testnet` | Yes (defaults wired for testnet) |
-| `NEXT_PUBLIC_STELLAR_RPC_URL` | Soroban RPC endpoint used to read contract state and submit transactions. | `https://soroban-testnet.stellar.org` | Yes for on-chain actions |
-| `NEXT_PUBLIC_STELLAR_HORIZON_URL` | Horizon endpoint for account/balance reads and explorer-style lookups. | `https://horizon-testnet.stellar.org` | Recommended |
-| `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE` | Stellar network passphrase. Leave blank to use the default for the selected network. | (blank) | Only for standalone/custom networks |
-| `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` | Contract ID (starts with `C`) of the deployed HeirVault contract. Blank = on-chain actions disabled. | `C...` | Required for real contract features |
-| `NEXT_PUBLIC_USDC_CONTRACT_ID` | Stellar Asset Contract (SAC) wrapper id for the supported asset. | `C...` | Required to select an asset |
-| `NEXT_PUBLIC_USDC_SYMBOL` | Human-readable symbol shown in the UI. | `USDC` | Yes (UI label) |
-| `NEXT_PUBLIC_USDC_DECIMALS` | Asset decimals shown in the UI. | `7` | Yes (UI math) |
-| `NEXT_PUBLIC_EXPLORER_BASE_URL` | Base URL used to build transaction/account/contract explorer links. | `https://stellar.expert/explorer/testnet` | Recommended |
-| `NEXT_PUBLIC_EXPLORER_TX_PATH` | Path segment for transaction links. | `/tx` | Yes if using explorer links |
-| `NEXT_PUBLIC_EXPLORER_ACCOUNT_PATH` | Path segment for account links. | `/account` | Yes if using explorer links |
-| `NEXT_PUBLIC_EXPLORER_CONTRACT_PATH` | Path segment for contract links. | `/contract` | Yes if using explorer links |
-| `NEXT_PUBLIC_ENABLE_DEV_FIXTURES` | `true` enables clearly-labelled development fixtures for UI development/demo. `false` requires a configured contract for blockchain actions. | `true` | Recommended for local dev |
-
-See `.env.example` for the full template.
-
-**Important:** committing `.env.local` (or any file containing real secrets) is prevented by `.gitignore`. The repo ships only `.env.example`.
-
----
-
-## Networks
-
-The app supports Stellar networks. The default is **Testnet**.
-
-- **Testnet** — for development and demos. Use the canonical Testnet RPC/Horizon/explorer endpoints.
-- **Mainnet** — for real value. Requires a mainnet-deployed HeirVault contract and mainnet asset contract IDs.
-- **Standalone / local** — for local Soroban development (e.g. a local RPC at `http://localhost:8000/soroban/rpc`). Set the passphrase explicitly if needed.
-
-Switching networks is done via `NEXT_PUBLIC_STELLAR_NETWORK` plus the matching RPC/Horizon/explorer URLs. Nothing in the app is hard-coded to one network except defaults.
-
----
-
-## Wallet
-
-The app connects to a Stellar wallet that supports Soroban, primarily **Freighter**. Wallet connection is used to:
-
-- Identify the connected account.
-- Sign deployment and other Soroban transactions.
-
-If no wallet is connected, the app still renders read-centric UI (and development fixtures when enabled), but signed on-chain actions are unavailable.
-
----
-
-## Vault lifecycle (user-facing)
-
-1. **Configure** the environment with a Stellar network and (optionally) a deployed contract ID.
-2. **Create a vault** via the wizard: name/info, choose the supported asset, add beneficiaries and their allocations, add guardians, set activation conditions.
-3. **Deploy** the vault by signing the transaction from the connected wallet. The app reports status from RPC; it does not mark a transaction confirmed unless the network does.
-4. **Maintain** the vault with periodic check-ins.
-5. **Claim** — once activation conditions are met, beneficiaries can claim their allocation.
-
----
-
-## Development fixtures
-
-For UI development and demos without a deployed contract, the app can render **development fixtures**:
-
-- Clearly labelled with a "Development data" banner.
-- Intended for UI development only — not real on-chain data.
-- Controlled by `NEXT_PUBLIC_ENABLE_DEV_FIXTURES`.
-
-When a real contract is configured, the app surfaces contract-backed state instead of pretending simulated data is on-chain.
-
----
-
-## Deployment
-
-### Vercel (current production deployment)
-
-This frontend is deployed on Vercel under the project **`heir-vault-app`**.
-
-- **Production URL:** `https://heir-vault-app.vercel.app` (note the hyphen; `heirvault-app.vercel.app` (no hyphen) does not resolve)
-- **Latest production deployment (this session):** `https://heir-vault-ltraax2fh-adelakunoluwaseyi1996-8385.vercel.app`
-- **Vercel dashboard:** `https://vercel.com/adelakunoluwaseyi1996-8385/heir-vault-app`
-
-Production deployments are triggered from the `main` branch of this repository (or manually via the Vercel CLI).
-
-### Deploy from the CLI
-
-With the Vercel CLI installed and authenticated:
-
-```bash
-# preview deployment
-vercel
-
-# production deployment
-vercel --prod
-```
-
-If a project is already linked, `vercel --prod` deploys to production for the linked project. If you need to target a specific project, use `--project <name-or-id>`.
-
-### Environment variables on Vercel
-
-Set the same `NEXT_PUBLIC_*` variables on the Vercel project (in the dashboard or via `vercel env`) as you would locally in `.env.local`. For production with real contract features, at minimum set:
-
-- `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID`
-- `NEXT_PUBLIC_USDC_CONTRACT_ID`
-- `NEXT_PUBLIC_USDC_SYMBOL`
-- `NEXT_PUBLIC_USDC_DECIMALS`
-- the network/RPC/Horizon/explorer values for the target network
-
-### Custom domain
-
-If a custom domain is configured on the Vercel project, the app is available there in addition to the `*.vercel.app` production URL.
-
----
-
-## Contract configuration
-
-The frontend does not deploy the Soroban contract from this repo. It expects a **deployed HeirVault contract** to already exist on the network you are targeting.
-
-To enable contract-backed features:
-
-1. Deploy (or locate) the HeirVault Soroban contract on the chosen network.
-2. Set `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` to the deployed contract ID.
-3. Set the supported asset's SAC contract ID in `NEXT_PUBLIC_USDC_CONTRACT_ID` (and symbol/decimals).
-
-Until `NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID` is configured, the app intentionally shows a "contract not configured" state rather than pretending blockchain calls succeeded.
-
----
-
-## Testing strategy
-
-- **Unit tests** with Vitest cover vault calculations, validation, contract decode logic, Stellar network/config helpers, format helpers, and some hook/component behavior.
-- Run with `npm run test` (or `npm run test:watch`).
-
-Tests are intended to protect domain logic (calculations, validation, contract decoding). UI integration coverage is limited to the hooks/components that have explicit tests.
-
----
-
-## Linting and types
-
-- `npm run lint` — ESLint.
-- `npm run typecheck` — `tsc --noEmit`.
-- `npm run verify` — runs typecheck, lint, and tests together.
-
----
-
-## Project structure (top-level)
-
-```
-./README.md
-./.env.example
-./.gitignore
-./package.json
-./package-lock.json
-./tsconfig.json
-./tailwind.config.ts
-./next.config.ts
-./vitest.config.ts
-./vitest.setup.ts
-./postcss.config.mjs
-./eslint.config.mjs
-./src/
-  app/            # Next.js App Router pages
-  components/     # UI + domain components
-  hooks/          # React hooks
-  lib/            # shared helpers + Stellar/Soroban + vault domain
-```
-
----
-
-## Contributing / workflow notes
-
-- Keep secrets out of the repository. `.env.local` and similar are gitignored.
-- Prefer editing existing files over creating new ones where possible.
-- Run `npm run verify` before pushing if you touch domain logic, validation, calculations, or contract decoding.
-- Be careful with git history operations. This repository was recently restored from an earlier intact commit; rewriting shared history (force push to `origin/main`) should only be done with explicit agreement.
-
----
 
 ## License
 
