@@ -25,6 +25,7 @@ export function CheckInPanel({ vault, state }: CheckInPanelProps) {
   const { checkIn } = useVault();
   const [tx, setTx] = useState<TransactionState>(IDLE_TRANSACTION);
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const countdown = useCountdown(state.nextCheckInDueAt);
   const isOwner = !!wallet.address && wallet.address === vault.owner;
@@ -32,9 +33,15 @@ export function CheckInPanel({ vault, state }: CheckInPanelProps) {
   const activated = state.status === "triggered";
 
   async function submit() {
+    if (busy) return;
     setConfirming(false);
-    const result = await checkIn(vault.id);
-    setTx(result);
+    setBusy(true);
+    try {
+      const result = await checkIn(vault.id);
+      setTx(result);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -93,10 +100,10 @@ export function CheckInPanel({ vault, state }: CheckInPanelProps) {
             title="Confirm check-in"
             action={
               <div className="flex gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
                   Cancel
                 </Button>
-                <Button size="sm" onClick={submit}>
+                <Button size="sm" onClick={submit} loading={busy} loadingLabel="Signing…">
                   Sign check-in
                 </Button>
               </div>
@@ -107,7 +114,8 @@ export function CheckInPanel({ vault, state }: CheckInPanelProps) {
         ) : (
           <Button
             onClick={() => setConfirming(true)}
-            disabled={!isOwner || terminal || activated}
+            disabled={!isOwner || terminal || activated || busy}
+            loading={busy}
             fullWidth
           >
             Check in now

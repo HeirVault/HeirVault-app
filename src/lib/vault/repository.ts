@@ -191,7 +191,10 @@ export class SorobanVaultRepository implements VaultRepository {
     try {
       return await contract.readDomainVault(id, local, this.owner ? { sourceAddress: this.owner } : {});
     } catch (error) {
-      if (error instanceof contract.ContractReadError && /not found|missing/i.test(error.message)) {
+      const vaultNotFound =
+        error instanceof contract.ContractReadError &&
+        (error.code === 2 || /vault\s*not\s*found/i.test(error.message));
+      if (vaultNotFound) {
         return local?.status === "draft" ? local : null;
       }
       throw error;

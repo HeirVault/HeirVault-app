@@ -186,9 +186,9 @@ describe("deriveVaultState", () => {
     expect(state.activationEligible).toBe(false);
   });
 
-  it("triggers when the grace period elapses", () => {
+  it("becomes activation-eligible when the grace period elapses without activating itself", () => {
     const state = deriveVaultState(makeVault(), now("2026-05-15"));
-    expect(state.status).toBe("triggered");
+    expect(state.status).toBe("grace");
     expect(state.graceElapsed).toBe(true);
     expect(state.activationEligible).toBe(true);
   });
@@ -214,7 +214,7 @@ describe("deriveVaultState", () => {
       now("2026-05-15"),
     );
     expect(ready.activationEligible).toBe(true);
-    expect(ready.status).toBe("triggered");
+    expect(ready.status).toBe("grace");
   });
 
   it("counts guardian approvals toward the threshold", () => {
@@ -241,7 +241,23 @@ describe("deriveVaultState", () => {
     );
     expect(complete.guardianApprovalsRemaining).toBe(0);
     expect(complete.activationEligible).toBe(true);
-    expect(complete.status).toBe("triggered");
+    expect(complete.status).toBe("active");
+  });
+
+  it("keeps claims unavailable until the vault is actually activated", () => {
+    const g1 = makeGuardian({ id: "g1", address: testAddress(3), approvalStatus: "approved" });
+    const activation = makeActivation({ trigger: "guardian-approval", guardianThreshold: 1 });
+    const vault = makeVault({
+      activation,
+      beneficiaries: [makeBeneficiary({ address: testAddress(2) })],
+      guardians: [g1],
+      activationApprovals: [g1.address],
+      claims: [{ beneficiaryId: "b1", address: testAddress(2), status: "not-eligible" }],
+    });
+    const state = deriveVaultState(vault, now("2026-02-01"));
+    expect(state.activationEligible).toBe(true);
+    expect(state.status).toBe("active");
+    expect(deriveClaimStatus(vault, testAddress(2), now("2026-02-01"))).not.toBe("available");
   });
 
   it("does not count approvals from guardians that are not approved", () => {

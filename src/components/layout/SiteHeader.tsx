@@ -11,6 +11,8 @@ const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/beneficiaries", label: "Beneficiaries" },
   { href: "/vault/new", label: "New vault" },
+  { href: "/verify", label: "Verify" },
+  { href: "/how-it-works", label: "How it works" },
 ];
 
 export function SiteHeader() {
@@ -30,7 +32,7 @@ export function SiteHeader() {
             <span className="hidden text-base font-semibold text-content-strong sm:block">HeirVault</span>
           </Link>
 
-          <nav aria-label="Main navigation" className="hidden md:block">
+          <nav aria-label="Main navigation" className="hidden lg:block">
             <ul className="flex items-center gap-1">
               {NAV_LINKS.map((link) => {
                 const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -61,7 +63,7 @@ export function SiteHeader() {
         </div>
       </div>
 
-      <nav aria-label="Mobile navigation" className="border-t border-border md:hidden">
+      <nav aria-label="Mobile navigation" className="border-t border-border lg:hidden">
         <ul className="hv-container flex items-center gap-1 overflow-x-auto py-2">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href || pathname.startsWith(`${link.href}/`);

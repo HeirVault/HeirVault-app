@@ -58,7 +58,8 @@ export function ClaimEligibilityNotice({
       )}
       {state.activationEligible && claimStatus !== "claimed" && claimStatus !== "available" && (
         <p className="mt-1 text-xs">
-          If you believe you are eligible, refresh once the contract state has been re-read.
+          Activation conditions are met, but the vault still has to be released on-chain with the
+          activate transaction before claims can be submitted.
         </p>
       )}
     </Alert>

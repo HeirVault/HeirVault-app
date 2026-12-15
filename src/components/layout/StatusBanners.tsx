@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert } from "@/components/ui/Alert";
+import { useWallet } from "@/hooks/useWallet";
 import { useVault } from "@/hooks/useVault";
 import { getContractConfig, getContractConfigProblems } from "@/lib/stellar/config";
 
@@ -13,11 +14,23 @@ import { getContractConfig, getContractConfigProblems } from "@/lib/stellar/conf
  */
 export function StatusBanners({ className }: { className?: string }) {
   const { isDevelopmentData, contractConfigured } = useVault();
+  const { status, networkMatches, expectedNetworkLabel, error: walletError } = useWallet();
   const config = getContractConfig();
   const problems = getContractConfigProblems();
 
   return (
     <div className={className}>
+      {status === "connected" && !networkMatches && (
+        <Alert tone="danger" title="Wrong network">
+          Your wallet is connected to a different network than {expectedNetworkLabel}. Transactions are
+          blocked until you switch networks in your wallet and refresh the connection.
+        </Alert>
+      )}
+
+      {status === "connected" && walletError && !networkMatches && (
+        <Alert tone="neutral">{walletError}</Alert>
+      )}
+
       {problems.length > 0 && (
         <Alert tone="danger" title="Environment configuration is invalid">
           <ul className="list-inside list-disc">
@@ -45,8 +58,8 @@ export function StatusBanners({ className }: { className?: string }) {
 
       {contractConfigured && (
         <Alert tone="info" title={`Connected to ${config.network.label}`}>
-          Contract <span className="font-mono">{config.contractId}</span> · RPC{" "}
-          <span className="font-mono">{config.network.rpcUrl}</span>
+          Contract <span className="break-all font-mono">{config.contractId}</span> · RPC{" "}
+          <span className="break-all font-mono">{config.network.rpcUrl}</span>
         </Alert>
       )}
     </div>

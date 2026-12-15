@@ -26,6 +26,7 @@ import { Contract, scValToNative, xdr } from "@stellar/stellar-sdk";
 // arguments and simulates reads through the SDK so the ABI has a single source
 // of truth; the decoders below map contract values onto the app's domain types.
 import {
+  HEIRVAULT_METHODS as SDK_HEIRVAULT_METHODS,
   addressToScVal,
   activationModeToScVal as sdkActivationModeToScVal,
   i128ToScVal,
@@ -78,38 +79,9 @@ export type { ContractConfig, SupportedAsset };
  * repository and were confirmed against the deployed Testnet contract before
  * this rewrite.
  */
-export const HEIRVAULT_METHODS = {
-  createVault: "create_vault",
-  deposit: "deposit",
-  addBeneficiary: "add_beneficiary",
-  removeBeneficiary: "remove_beneficiary",
-  updateBeneficiary: "update_beneficiary",
-  getBeneficiaries: "get_beneficiaries",
-  getActiveBeneficiaries: "get_active_beneficiaries",
-  getTotalAllocation: "get_total_allocation",
-  addGuardian: "add_guardian",
-  removeGuardian: "remove_guardian",
-  setGuardianThreshold: "set_guardian_threshold",
-  guardianApprove: "guardian_approve",
-  getGuardians: "get_guardians",
-  getGuardianStatus: "get_guardian_status",
-  checkIn: "check_in",
-  activateVault: "activate_vault",
-  cancelVault: "cancel_vault",
-  withdraw: "withdraw",
-  claim: "claim",
-  getClaims: "get_claims",
-  getClaim: "get_claim",
-  getUndistributedBalance: "get_undistributed_balance",
-  getVault: "get_vault",
-  getVaultStatus: "get_vault_status",
-  getDeadlines: "get_deadlines",
-  isClaimable: "is_claimable",
-  getVaultsByOwner: "get_vaults_by_owner",
-  getVaultsByBeneficiary: "get_vaults_by_beneficiary",
-  getVaultCount: "get_vault_count",
-  schemaVersion: "schema_version",
-} as const;
+// Kept as a re-export so the frontend has a single source of truth from the
+// generated contract specification bundled with the official SDK.
+export const HEIRVAULT_METHODS = SDK_HEIRVAULT_METHODS;
 
 export type HeirVaultMethod = (typeof HEIRVAULT_METHODS)[keyof typeof HEIRVAULT_METHODS];
 
@@ -491,9 +463,13 @@ export function buildClaimOp(args: ClaimArgs): xdr.Operation {
 
 /** Raised when a contract read cannot be simulated or its result decoded. */
 export class ContractReadError extends Error {
-  constructor(message: string) {
+  /** Contract error code, when the host failed with a coded contract error. */
+  readonly code?: number;
+
+  constructor(message: string, code?: number) {
     super(message);
     this.name = "ContractReadError";
+    this.code = code;
   }
 }
 
@@ -621,11 +597,24 @@ function decodeActivationMode(value: unknown): ActivationModeValue {
   throw new ContractReadError(`Unknown activation mode ${JSON.stringify(value)}.`);
 }
 
+/**
+ * Accept either a bare list (`get_active_beneficiaries`) or a contract page
+ * container (`{ items, meta }`) as returned by `get_beneficiaries`.
+ */
+function unwrapPageItems(value: unknown, label: string): unknown[] {
+  if (Array.isArray(value)) return value;
+  const record = asObject(value, label);
+  if (!Array.isArray(record.items)) {
+    throw new ContractReadError(`Expected ${label}.items to be a list.`);
+  }
+  return record.items;
+}
+
 /** Decode the beneficiary list returned by `get_beneficiaries` / `get_active_beneficiaries`. */
 export function decodeBeneficiaryList(value: unknown): Beneficiary[] {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) throw new ContractReadError("Expected a beneficiary list.");
-  return value
+  const items = unwrapPageItems(value, "beneficiary_page");
+  return items
     .map((entry, index) => {
       const label = `beneficiary[${index}]`;
       const record = asObject(entry, label);
@@ -665,8 +654,8 @@ function decodeGuardianSlot(value: unknown, index: number): Guardian {
 /** Decode the guardian list returned by `get_guardians` (active slots only). */
 export function decodeGuardianList(value: unknown): Guardian[] {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) throw new ContractReadError("Expected a guardian list.");
-  return value
+  const items = unwrapPageItems(value, "guardian_page");
+  return items
     .map((entry, index) => {
       const record = asObject(entry, `guardian[${index}]`);
       if (record.active === false) return null;
@@ -709,8 +698,8 @@ export function decodeClaimRecord(value: unknown, index: number): DecodedClaimRe
 export type LegacyDecodedClaimRecord = DecodedClaimRecord;
 export function decodeClaimList(value: unknown): DecodedClaimRecord[] {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) throw new ContractReadError("Expected a claim list.");
-  return value.map((entry, index) => decodeClaimRecord(entry, index));
+  const items = unwrapPageItems(value, "claim_page");
+  return items.map((entry, index) => decodeClaimRecord(entry, index));
 }
 
 /**
@@ -1007,7 +996,11 @@ async function simulateRead(
   } catch (error) {
     // Preserve this module's public error type so callers can keep treating a
     // failed read as a `ContractReadError`.
-    throw new ContractReadError(error instanceof Error ? error.message : String(error));
+    const code =
+      error && typeof error === "object" && "code" in error && typeof error.code === "number"
+        ? error.code
+        : undefined;
+    throw new ContractReadError(error instanceof Error ? error.message : String(error), code);
   }
 }
 

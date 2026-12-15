@@ -58,6 +58,8 @@ export interface WalletContextValue {
   error: string | null;
   connect: (adapterId?: string) => Promise<void>;
   disconnect: () => void;
+  /** Re-read the authorised address and wallet network from the wallet. */
+  refresh: () => Promise<void>;
   sign: (xdrEnvelope: string) => Promise<string>;
   clearError: () => void;
 }
@@ -171,6 +173,30 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    if (!adapterId) return;
+    const adapter = getWalletAdapter(adapterId);
+    if (!adapter) return;
+    try {
+      const existing = await adapter.getAuthorisedAddress();
+      if (!existing) {
+        setAddress(null);
+        setAdapterId(null);
+        setWalletNetwork(null);
+        setStatus("disconnected");
+        setError("The wallet session ended. Reconnect to continue.");
+        return;
+      }
+      setAddress(existing);
+      setWalletNetwork(await adapter.getNetwork());
+      setError(null);
+    } catch (refreshError) {
+      setError(
+        refreshError instanceof Error ? refreshError.message : "Could not refresh the wallet session.",
+      );
+    }
+  }, [adapterId]);
+
   const sign = useCallback(
     async (xdrEnvelope: string) => {
       const adapter = adapterId ? getWalletAdapter(adapterId) : undefined;
@@ -199,6 +225,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       error,
       connect,
       disconnect,
+      refresh,
       sign,
       clearError: () => setError(null),
     }),
@@ -214,6 +241,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       error,
       connect,
       disconnect,
+      refresh,
       sign,
     ],
   );

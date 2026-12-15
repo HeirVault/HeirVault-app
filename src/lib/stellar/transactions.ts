@@ -33,6 +33,10 @@ export interface TransactionState {
   error?: string;
   /** Ledger in which the transaction was confirmed (success only). */
   ledger?: number;
+  /** ISO timestamp of the most recent phase transition. */
+  timestamp?: string;
+  /** On-chain vault id created by a deployment, as soon as it is known. */
+  vaultId?: string;
 }
 
 export const IDLE_TRANSACTION: TransactionState = { phase: "idle" };

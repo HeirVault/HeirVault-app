@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { BeneficiaryList } from "@/components/beneficiaries/BeneficiaryList";
+import { BeneficiaryManager } from "@/components/beneficiaries/BeneficiaryManager";
 import { StatusBanners } from "@/components/layout/StatusBanners";
 import { WalletGate } from "@/components/wallet/WalletGate";
 import { Alert } from "@/components/ui/Alert";
@@ -13,8 +13,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SelectField } from "@/components/ui/Field";
 import { useVault } from "@/hooks/useVault";
 import { useWallet } from "@/hooks/useWallet";
-import { deriveClaimStatus } from "@/lib/vault/calculations";
-import type { ClaimStatus } from "@/lib/vault/types";
 
 export default function BeneficiariesPage() {
   const { vaults, loading, isDevelopmentData } = useVault();
@@ -22,9 +20,8 @@ export default function BeneficiariesPage() {
   const [selectedId, setSelectedId] = useState<string>("");
 
   const ownedVaults = useMemo(() => {
-    if (!address) return vaults;
-    const mine = vaults.filter((vault) => vault.owner === address);
-    return mine.length > 0 ? mine : vaults;
+    if (!address) return [];
+    return vaults.filter((vault) => vault.owner === address);
   }, [address, vaults]);
 
   const selected = ownedVaults.find((vault) => vault.id === selectedId) ?? ownedVaults[0];
@@ -33,13 +30,6 @@ export default function BeneficiariesPage() {
     value: vault.id,
     label: `${vault.name} · ${vault.beneficiaries.length} heir(s)`,
   }));
-
-  const claimStatuses = selected
-    ? selected.beneficiaries.reduce<Record<string, ClaimStatus>>((accumulator, beneficiary) => {
-        accumulator[beneficiary.address] = deriveClaimStatus(selected, beneficiary.address);
-        return accumulator;
-      }, {})
-    : {};
 
   return (
     <div className="hv-container space-y-8 py-10">
@@ -100,12 +90,7 @@ export default function BeneficiariesPage() {
                   }
                 />
                 <CardBody className="space-y-4">
-                  <BeneficiaryList vault={selected} claimStatuses={claimStatuses} />
-                  <Alert tone="neutral" title="Editing beneficiaries">
-                    The HeirVault contract exposes <code className="font-mono">update_beneficiaries</code> with
-                    the same 100% invariant enforced on-chain. This build validates the set locally and submits
-                    the call through the contract boundary; it does not edit vault state locally.
-                  </Alert>
+                  <BeneficiaryManager vault={selected} />
                 </CardBody>
               </Card>
             )}

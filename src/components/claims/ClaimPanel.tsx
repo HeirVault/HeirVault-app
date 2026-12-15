@@ -39,20 +39,27 @@ export function ClaimPanel({ vault, beneficiary }: ClaimPanelProps) {
   const wallet = useWallet();
   const { claim, contractConfigured } = useVault();
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<TransactionState>(IDLE_TRANSACTION);
 
   const state = deriveVaultState(vault);
   const claimStatus = deriveClaimStatus(vault, beneficiary.address);
   const isBeneficiary = !!wallet.address && wallet.address === beneficiary.address;
   const claimable = claimStatus === "available";
-  const canClaim = contractConfigured && claimable && isBeneficiary && wallet.networkMatches;
+  const canClaim = contractConfigured && claimable && isBeneficiary && wallet.networkMatches && !busy;
 
   const amount = beneficiaryAmount(vault.asset.amount, beneficiary.allocationBps, vault.asset.decimals);
 
   async function runClaim() {
+    if (busy) return;
     setConfirming(false);
-    const result = await claim(vault.id, beneficiary.address);
-    setTx(result);
+    setBusy(true);
+    try {
+      const result = await claim(vault.id, beneficiary.address);
+      setTx(result);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const disabledReason = (() => {
@@ -96,7 +103,7 @@ export function ClaimPanel({ vault, beneficiary }: ClaimPanelProps) {
         <p className="text-xs text-muted">
           Claiming transfers the allocation from the vault contract to your wallet.
         </p>
-        <Button onClick={() => setConfirming(true)} disabled={!canClaim} loading={tx.phase === "awaiting-signature"}>
+        <Button onClick={() => setConfirming(true)} disabled={!canClaim} loading={busy} loadingLabel="Claiming…">
           Claim assets
         </Button>
       </CardFooter>

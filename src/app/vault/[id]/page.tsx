@@ -12,6 +12,7 @@ import { CheckInPanel } from "@/components/vault/CheckInPanel";
 import { DepositForm } from "@/components/vault/DepositForm";
 import { TransactionHistoryTable } from "@/components/vault/TransactionHistoryTable";
 import { VaultActionsPanel } from "@/components/vault/VaultActionsPanel";
+import { WithdrawPanel } from "@/components/vault/WithdrawPanel";
 import { VaultOverview } from "@/components/vault/VaultOverview";
 import { VaultStatusBadge } from "@/components/vault/VaultStatusBadge";
 import { Alert } from "@/components/ui/Alert";
@@ -26,7 +27,7 @@ import type { ClaimStatus } from "@/lib/vault/types";
 export default function VaultDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
-  const { vault, state, loading, notFound } = useVaultById(id);
+  const { vault, state, loading, notFound, error } = useVaultById(id);
 
   if (loading && !vault) {
     return (
@@ -48,7 +49,7 @@ export default function VaultDetailPage() {
           description={
             notFound
               ? `No vault with the id "${id}" exists in this environment. Check the link, or browse your dashboard.`
-              : "The vault could not be loaded. Try refreshing the page."
+              : error ?? "The vault could not be loaded. Try refreshing the page."
           }
           action={
             <Link
@@ -120,6 +121,11 @@ export default function VaultDetailPage() {
             <CardHeader
               title="Beneficiaries"
               description={`${vault.beneficiaries.length} heir(s), each with a fixed share of the vault.`}
+              action={
+                <Link href="/beneficiaries" className="hv-link text-sm">
+                  Manage heirs
+                </Link>
+              }
             />
             <CardBody>
               <BeneficiaryList vault={vault} claimStatuses={claimStatuses} />
@@ -154,6 +160,7 @@ export default function VaultDetailPage() {
         <div className="space-y-6">
           <CheckInPanel vault={vault} state={state} />
           <DepositForm vault={vault} />
+          <WithdrawPanel vault={vault} />
           <VaultActionsPanel vault={vault} state={state} />
         </div>
       </div>

@@ -71,9 +71,10 @@ export function StepAsset({ draft, update, available, showErrors, supportedAsset
         }
       />
 
-      <Alert tone="neutral" title="Deposit is part of the deployment transaction">
-        The initial deposit is transferred into the vault by the same signed transaction that creates it.
-        Nothing moves until you approve it in your wallet.
+      <Alert tone="neutral" title="Deposit is a separate transaction">
+        Deployment first creates the vault, then configures its beneficiaries and guardians in separate
+        transactions. The initial deposit is transferred in its own transaction after those steps are
+        confirmed. Nothing moves until you approve each request in your wallet.
       </Alert>
     </div>
   );

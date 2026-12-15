@@ -48,8 +48,9 @@ export function StepConfirm({
         </Alert>
       ) : (
         <Alert tone="info" title={`Ready to submit on ${networkLabel}`}>
-          Signing this transaction creates the vault on-chain and transfers the initial deposit in the same
-          call.
+          Deployment submits a sequence of wallet-signed transactions: create the vault, add beneficiaries
+          and guardians, set the guardian threshold, and transfer the initial deposit. Each step is confirmed
+          on-chain before the next begins.
         </Alert>
       )}
 
@@ -97,7 +98,7 @@ export function StepConfirm({
             )
           }
         >
-          The network confirmed the transaction. Your vault is now active.
+          The network confirmed every deployment transaction. Your vault is now active.
         </Alert>
       ) : (
         <div className="flex flex-wrap items-center gap-3">

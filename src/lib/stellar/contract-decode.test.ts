@@ -362,6 +362,21 @@ describe("list decoders", () => {
     expect(() => decodeGuardianList("nope")).toThrow(ContractReadError);
   });
 
+  it("unwraps paged contract responses for beneficiaries and guardians", () => {
+    expect(
+      decodeBeneficiaryList({
+        items: [{ address: testAddress(2), allocation_bps: 6_000, active: true }],
+        meta: { total: 1, offset: 0, limit: 25, has_more: false, next_offset: null },
+      }),
+    ).toEqual([{ id: "b1", address: testAddress(2), allocationBps: 6_000 }]);
+    expect(
+      decodeGuardianList({
+        items: [{ address: testAddress(3), active: true, approved: false }],
+        meta: { total: 1, offset: 0, limit: 25, has_more: false, next_offset: null },
+      }),
+    ).toEqual([{ id: "g1", address: testAddress(3), role: "primary", approvalStatus: "pending" }]);
+  });
+
   it("decodes claim records with entitlements in base units", () => {
     expect(
       decodeClaimList([
@@ -372,6 +387,25 @@ describe("list decoders", () => {
         beneficiary: testAddress(2),
         allocationBps: 6_000,
         entitlement: "150",
+        claimedAmount: "0",
+        claimed: false,
+      },
+    ]);
+  });
+
+  it("unwraps the paged get_claims response", () => {
+    expect(
+      decodeClaimList({
+        items: [
+          { beneficiary: testAddress(2), allocation_bps: 7_000, entitlement: 175n, claimed_amount: 0n, claimed: false },
+        ],
+        meta: { total: 1, offset: 0, limit: 25, has_more: false, next_offset: null },
+      }),
+    ).toEqual([
+      {
+        beneficiary: testAddress(2),
+        allocationBps: 7_000,
+        entitlement: "175",
         claimedAmount: "0",
         claimed: false,
       },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -9,10 +9,16 @@ import { InputField } from "@/components/ui/Field";
 import { TxStatus } from "@/components/ui/TxStatus";
 import { useWallet } from "@/hooks/useWallet";
 import { useVault } from "@/hooks/useVault";
+import { createSdkClient } from "@/lib/sdk/heirvault";
 import { formatAssetAmount } from "@/lib/format";
 import { IDLE_TRANSACTION, type TransactionState } from "@/lib/stellar/transactions";
+import { fromBaseUnits } from "@/lib/vault/calculations";
 import { validateAmount } from "@/lib/vault/validation";
 import type { Vault } from "@/lib/vault/types";
+
+function isVaultOpenForDeposits(vault: Vault): boolean {
+  return vault.status !== "cancelled" && vault.status !== "completed";
+}
 
 export interface DepositFormProps {
   vault: Vault;
@@ -25,11 +31,34 @@ export interface DepositFormProps {
 }
 
 export function DepositForm({ vault, available }: DepositFormProps) {
-  const { address } = useWallet();
-  const { deposit } = useVault();
+  const { address, networkMatches } = useWallet();
+  const { deposit, contractConfigured } = useVault();
   const [amount, setAmount] = useState("");
   const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<string | null>(null);
   const [tx, setTx] = useState<TransactionState>(IDLE_TRANSACTION);
+
+  useEffect(() => {
+    if (!address || !contractConfigured || !isVaultOpenForDeposits(vault)) {
+      setWalletBalance(null);
+      return;
+    }
+    let cancelled = false;
+    createSdkClient({ address })
+      .getAssetBalance(address, {
+        assetContractId: vault.asset.contractId || undefined,
+      })
+      .then((raw) => {
+        if (!cancelled) setWalletBalance(fromBaseUnits(raw, vault.asset.decimals));
+      })
+      .catch(() => {
+        if (!cancelled) setWalletBalance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, contractConfigured, vault, tx.phase]);
 
   const validation = useMemo(
     () => validateAmount(amount, vault.asset.decimals, { field: "amount", available }),
@@ -42,10 +71,16 @@ export function DepositForm({ vault, available }: DepositFormProps) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setTouched(true);
     if (!validation.valid) return;
-    const result = await deposit(vault.id, amount.trim());
-    setTx(result);
+    setBusy(true);
+    try {
+      const result = await deposit(vault.id, amount.trim());
+      setTx(result);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -69,17 +104,32 @@ export function DepositForm({ vault, available }: DepositFormProps) {
             trailing={<span className="hv-hint">{vault.asset.symbol}</span>}
           />
 
-          <p className="text-xs text-muted">
-            Current protected balance: {formatAssetAmount(vault.asset.amount, vault.asset.symbol, vault.asset.decimals)}
-          </p>
+          <div className="space-y-1 text-xs text-muted">
+            <p>
+              Current protected balance:{" "}
+              {formatAssetAmount(vault.asset.amount, vault.asset.symbol, vault.asset.decimals)}
+            </p>
+            {walletBalance !== null && (
+              <p>
+                Connected wallet balance:{" "}
+                {formatAssetAmount(walletBalance, vault.asset.symbol, vault.asset.decimals)} (network fees and
+                account reserve still apply)
+              </p>
+            )}
+          </div>
 
           {!isOwner && <Alert tone="neutral">Only the vault owner can deposit.</Alert>}
+          {isOwner && !networkMatches && (
+            <Alert tone="danger">Switch your wallet to the app network before depositing.</Alert>
+          )}
           {terminal && <Alert tone="neutral">This vault is {vault.status}; deposits are closed.</Alert>}
 
           <Button
             type="submit"
             fullWidth
-            disabled={!isOwner || terminal || (touched && !validation.valid)}
+            loading={busy}
+            loadingLabel="Submitting deposit…"
+            disabled={!isOwner || terminal || busy || (touched && !validation.valid)}
           >
             Deposit {vault.asset.symbol}
           </Button>

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
+import { getAccountUrl } from "@/lib/stellar/explorer";
+
 import { Badge } from "@/components/ui/Badge";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { useWallet } from "@/hooks/useWallet";
@@ -13,7 +16,15 @@ import { cn } from "@/lib/cn";
 import { NetworkBadge } from "./NetworkBadge";
 
 export function WalletIndicator({ className }: { className?: string }) {
-  const { address, adapterId, disconnect, networkMatches, walletNetwork, expectedNetworkLabel } = useWallet();
+  const {
+    address,
+    adapterId,
+    disconnect,
+    refresh,
+    networkMatches,
+    walletNetwork,
+    expectedNetworkLabel,
+  } = useWallet();
   const [open, setOpen] = useState(false);
   const network = getNetworkConfig();
 
@@ -42,21 +53,39 @@ export function WalletIndicator({ className }: { className?: string }) {
         title="Wallet"
         description="Your connected Stellar account."
         footer={
-          <Button
-            variant="outline"
-            onClick={() => {
-              disconnect();
-              setOpen(false);
-            }}
-          >
-            Disconnect
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => void refresh()}>
+              Refresh wallet
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                disconnect();
+                setOpen(false);
+              }}
+            >
+              Disconnect
+            </Button>
+          </>
         }
       >
         <dl className="space-y-3 text-sm">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">Address</dt>
             <dd className="mt-1 break-all font-mono text-xs text-content-strong">{address}</dd>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <CopyButton value={address} label="Copy address" />
+              {getAccountUrl(address) && (
+                <a
+                  className="hv-link text-xs"
+                  href={getAccountUrl(address) ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View account on explorer
+                </a>
+              )}
+            </div>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">Wallet</dt>
@@ -78,10 +107,18 @@ export function WalletIndicator({ className }: { className?: string }) {
         </dl>
 
         {!networkMatches && (
-          <p className="mt-4 rounded-lg border border-danger-500/30 bg-danger-100/60 p-3 text-xs text-danger-700">
-            Your wallet is on a different network than the app. Switch it to {expectedNetworkLabel} before
-            signing — otherwise the network will reject the signature.
-          </p>
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-danger-500/30 bg-danger-100/60 p-3 text-xs text-danger-700"
+          >
+            <p>
+              Your wallet is on a different network than the app. Switch it to {expectedNetworkLabel} before
+              signing — otherwise the network will reject the signature.
+            </p>
+            <Button className="mt-2" size="sm" variant="outline" onClick={() => void refresh()}>
+              Re-check wallet network
+            </Button>
+          </div>
         )}
 
         <p className="mt-4 text-xs text-muted">

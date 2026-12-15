@@ -324,7 +324,9 @@ export type WizardStep = (typeof WIZARD_STEPS)[number];
 /** Which wizard step a field belongs to, so we can gate navigation. */
 export function stepForField(field: string): WizardStep {
   if (field.startsWith("beneficiaries")) {
-    return field === "beneficiaries.total" ? "distribution" : "beneficiaries";
+    return field === "beneficiaries.total" || field.endsWith(".allocationBps")
+      ? "distribution"
+      : "beneficiaries";
   }
   if (field.startsWith("guardians")) return "guardians";
   if (field.startsWith("activation")) return "activation";

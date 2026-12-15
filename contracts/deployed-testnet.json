@@ -1,0 +1,35 @@
+{
+  "network": "testnet",
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "contract_id": "CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS",
+  "wasm_sha256": "152c40863131c671cf28dfc414ea6f54005c5c69b83b4002dafe347aacd3a3af",
+  "wasm_size_bytes": 82728,
+  "build_version": "0.1.0",
+  "abi_version": "1.0.0",
+  "schema_version": 1,
+  "deployed_at": "2026-12-15T00:00:00Z",
+  "upload_tx_hash": "637460427aa1af870e8d4d5b6d875fdf996823babb9dbb27d835e469bb0463ef",
+  "upload_ledger": 6269931,
+  "deployment_tx_hash": "7fcd0d34800218c487cf745f5936d908e762f739f3fb7b4e24afa37b5db06bb1",
+  "deployment_ledger": 6269932,
+  "init_required": false,
+  "init_tx_hash": null,
+  "deployer_public_key": "GCOGEWN7Q2F6DZE4U2LKOBPFFYLM3AOZDQTINY3DB6YWAZETNS2IIO2Q",
+  "tokens": {
+    "native_xlm_sac": {
+      "address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "symbol": "XLM",
+      "decimals": 7
+    }
+  },
+  "verification": {
+    "status": "verified",
+    "onchain_wasm_sha256": "152c40863131c671cf28dfc414ea6f54005c5c69b83b4002dafe347aacd3a3af",
+    "wasm_hash_matches": true,
+    "schema_version_call": 1,
+    "get_vault_count_call": 0,
+    "verified_at": "2026-12-15T00:00:00Z",
+    "verification_method": "stellar contract fetch + sha256sum; stellar contract invoke -- schema_version and get_vault_count simulation"
+  }
+}

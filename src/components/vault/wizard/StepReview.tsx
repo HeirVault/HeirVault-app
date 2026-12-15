@@ -25,7 +25,7 @@ export function StepReview({ draft, onEdit, validationIssues }: StepReviewProps)
     <div className="space-y-5">
       {valid ? (
         <Alert tone="success" title="Ready to deploy">
-          Everything below will be submitted as a single Soroban contract invocation, signed in your wallet.
+          Continuing will create the vault and then configure its beneficiaries, guardians and deposit in a sequence of signed Soroban transactions. Each transaction is confirmed on-chain before the next begins.
         </Alert>
       ) : (
         <Alert tone="danger" title="Fix these issues before deploying">

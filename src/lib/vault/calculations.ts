@@ -190,7 +190,8 @@ export function deriveVaultState(vault: Vault, now: Date = new Date()): VaultSta
     !requiresGuardians || (vault.guardians.length > 0 && guardianApprovalsRemaining === 0);
   const checkInSatisfied = !requiresMissedCheckIn || graceElapsed;
 
-  const activationEligible = Boolean(vault.activatedAt) || (guardiansSatisfied && checkInSatisfied);
+  const activatedOnChain = vault.status === "triggered" || Boolean(vault.activatedAt);
+  const activationEligible = activatedOnChain || (guardiansSatisfied && checkInSatisfied);
 
   let status: VaultStatus = vault.status;
 
@@ -198,9 +199,11 @@ export function deriveVaultState(vault: Vault, now: Date = new Date()): VaultSta
     status = "draft";
   } else if (vault.status === "cancelled" || vault.status === "completed") {
     status = vault.status;
-  } else if (activationEligible) {
+  } else if (activatedOnChain) {
+    // Only `activate_vault` releases the vault on-chain; meeting the approval
+    // threshold does not activate it by itself.
     status = "triggered";
-  } else if (checkInOverdue) {
+  } else if (checkInOverdue || vault.status === "grace") {
     // The contract derives `GracePeriod` from the clock alone, whatever the
     // activation mode, as soon as the check-in deadline has passed.
     status = "grace";

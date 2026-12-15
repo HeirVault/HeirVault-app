@@ -50,7 +50,7 @@ const PHASE_COPY: Record<
   failed: {
     tone: "danger",
     title: "Transaction failed",
-    body: "Nothing was changed on-chain.",
+    body: "The action did not complete successfully. Review the details below before retrying.",
   },
   rejected: {
     tone: "warning",
@@ -88,6 +88,11 @@ export function TxStatus({ state, className }: TxStatusProps) {
     >
       <p>{copy.body}</p>
       {state.error && <p className="mt-1 font-mono text-xs break-words">{state.error}</p>}
+      {state.timestamp && (
+        <p className="mt-1 text-xs opacity-80">
+          Updated {new Date(state.timestamp).toLocaleTimeString()}
+        </p>
+      )}
       {state.hash && (
         <p className="mt-2 font-mono text-xs break-all">
           {truncateMiddle(state.hash, 10)}

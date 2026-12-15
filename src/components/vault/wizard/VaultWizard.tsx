@@ -117,6 +117,7 @@ export function VaultWizard() {
     if (!vaultId) return;
     const result = await deployVault(vaultId);
     setTransaction(result);
+    if (result.vaultId) setVaultId(result.vaultId);
   }
 
   const deployDisabledReason = !contractConfigured

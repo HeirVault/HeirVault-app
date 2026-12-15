@@ -181,7 +181,8 @@ export type VaultTransactionType =
   | "guardian-approval"
   | "activation"
   | "claim"
-  | "cancel";
+  | "cancel"
+  | "withdraw";
 
 export interface VaultTransaction {
   hash: string;

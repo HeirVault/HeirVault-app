@@ -28,9 +28,10 @@ type PendingAction = "cancel" | "trigger" | "approve" | null;
  * buttons explain why instead of pretending.
  */
 export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
-  const { address } = useWallet();
+  const { address, networkMatches } = useWallet();
   const { contractConfigured, cancelVault, triggerActivation, approveActivation } = useVault();
   const [pending, setPending] = useState<PendingAction>(null);
+  const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<TransactionState>(IDLE_TRANSACTION);
 
   const isOwner = !!address && address === vault.owner;
@@ -39,14 +40,20 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
   const terminal = vault.status === "cancelled" || vault.status === "completed";
 
   async function run(action: Exclude<PendingAction, null>) {
+    if (busy) return;
     setPending(null);
-    const result =
-      action === "cancel"
-        ? await cancelVault(vault.id)
-        : action === "trigger"
-          ? await triggerActivation(vault.id)
-          : await approveActivation(vault.id);
-    setTx(result);
+    setBusy(true);
+    try {
+      const result =
+        action === "cancel"
+          ? await cancelVault(vault.id)
+          : action === "trigger"
+            ? await triggerActivation(vault.id)
+            : await approveActivation(vault.id);
+      setTx(result);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -63,10 +70,16 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
           </Alert>
         )}
 
+        {contractConfigured && !networkMatches && (
+          <Alert tone="danger">
+            Switch your wallet to the app network before submitting management actions.
+          </Alert>
+        )}
+
         <div className="flex flex-wrap gap-2">
           <Button
             variant="danger"
-            disabled={!contractConfigured || !isOwner || terminal}
+            disabled={!contractConfigured || !networkMatches || !isOwner || terminal || busy}
             onClick={() => setPending("cancel")}
           >
             Cancel vault
@@ -74,7 +87,7 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
 
           <Button
             variant="outline"
-            disabled={!contractConfigured || terminal || state.status === "triggered"}
+            disabled={!contractConfigured || !networkMatches || terminal || state.status === "triggered" || busy}
             onClick={() => setPending("trigger")}
             title={
               state.activationEligible
@@ -87,7 +100,7 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
 
           <Button
             variant="secondary"
-            disabled={!contractConfigured || !isGuardian || hasApproved || terminal}
+            disabled={!contractConfigured || !networkMatches || !isGuardian || hasApproved || terminal || busy}
             onClick={() => setPending("approve")}
           >
             {hasApproved ? "Approval recorded" : "Approve activation"}
@@ -100,9 +113,15 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
           </p>
         )}
 
+        {state.activationEligible && state.status !== "triggered" && !terminal && (
+          <Alert tone="success" title="Activation conditions are met">
+            Trigger activation to release the vault so beneficiaries can claim.
+          </Alert>
+        )}
+
         {state.status === "triggered" && (
           <Alert tone="warning" title="Vault is triggered">
-            Activation conditions are met. Beneficiaries can now claim their allocation.
+            Beneficiaries can now claim their allocation.
           </Alert>
         )}
 
@@ -114,6 +133,7 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
         title="Cancel this vault?"
         description="Cancelling returns the protected assets to you and permanently ends the inheritance plan."
         confirmLabel="Cancel vault"
+        loading={busy}
         destructive
         warning="This cannot be undone. The contract will reject activation and claims afterwards."
         onCancel={() => setPending(null)}
@@ -125,6 +145,7 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
         title="Trigger activation?"
         description="This asks the contract to activate the vault so beneficiaries can claim."
         confirmLabel="Trigger activation"
+        loading={busy}
         onCancel={() => setPending(null)}
         onConfirm={() => run("trigger")}
       />
@@ -134,6 +155,7 @@ export function VaultActionsPanel({ vault, state }: VaultActionsPanelProps) {
         title="Approve activation as guardian?"
         description="Your approval is recorded on-chain and counts toward the guardian threshold."
         confirmLabel="Approve"
+        loading={busy}
         onCancel={() => setPending(null)}
         onConfirm={() => run("approve")}
       />

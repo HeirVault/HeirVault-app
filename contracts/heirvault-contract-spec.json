@@ -1,0 +1,2311 @@
+{
+  "contract": {
+    "name": "HeirVault",
+    "version": "0.1.0",
+    "abi_version": "1.0.0",
+    "schema_version": 1,
+    "description": "Programmable digital inheritance vault on Stellar Soroban",
+    "wasm_sha256": "152c40863131c671cf28dfc414ea6f54005c5c69b83b4002dafe347aacd3a3af",
+    "wasm_size_bytes": 82728,
+    "source_of_truth": "generated from compiled WASM via stellar contract info interface; see scripts/generate_contract_spec.py"
+  },
+  "constants": {
+    "BPS_DENOMINATOR": 10000,
+    "FULL_ALLOCATION_BPS": 10000,
+    "MAX_BENEFICIARIES": 10,
+    "MAX_GUARDIANS": 5,
+    "MAX_PAGE_LIMIT": 25,
+    "MAX_MAINTENANCE_BATCH": 20,
+    "MIN_CHECK_IN_PERIOD": 60,
+    "MAX_CHECK_IN_PERIOD": 157680000,
+    "MIN_GRACE_PERIOD": 60,
+    "MAX_GRACE_PERIOD": 31536000,
+    "SCHEMA_VERSION": 1,
+    "LEDGERS_PER_DAY": 17280,
+    "TTL_THRESHOLD_LEDGERS": 518400,
+    "TTL_EXTEND_TO_LEDGERS": 1555200
+  },
+  "functions": {
+    "activate_vault": {
+      "kind": "write",
+      "auth": {
+        "rule": "permissionless",
+        "detail": "anyone may activate once on-chain conditions hold"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Release the vault to its beneficiaries. **Permissionless.**\\n\\nSucceeds only when the vault's activation mode is satisfied, at least one\\nactive beneficiary exists, allocations total exactly 100%, and there is a\\nbalance to distribute. Transfers nothing itself: it snapshots the balance\\nand opens the claim phase."
+    },
+    "add_beneficiary": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "beneficiary",
+          "type": "address"
+        },
+        {
+          "name": "allocation_bps",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Add a beneficiary with `allocation_bps` basis points (10_000 == 100%).\\n\\nOnly the owner, only while the vault is editable. Rejected when the share\\nis zero or would push the total above 100%, when the address is already\\nan active beneficiary, or when the vault is at [`MAX_BENEFICIARIES`] slots."
+    },
+    "add_guardian": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "guardian",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Add a guardian. Threshold defaults to `1` on the first guardian added."
+    },
+    "cancel_vault": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Cancel the vault. Only the owner, and never once the vault is activated.\\n\\nCancellation moves no funds; it enables [`HeirVaultContract::withdraw`]."
+    },
+    "check_in": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "u64",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Prove the owner is still active and restart the check-in clock.\\n\\nOnly the owner. Clears all guardian approvals. Returns the new deadline.\\nRejected once the grace period has expired."
+    },
+    "claim": {
+      "kind": "write",
+      "auth": {
+        "rule": "beneficiary",
+        "detail": "beneficiary argument must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "beneficiary",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "i128",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Claim the calling beneficiary's allocation from an activated vault.\\n\\n`beneficiary` must authenticate. Returns the amount transferred. The last\\nheir to claim receives the rounding remainder, so a fully claimed vault's\\nbalance reaches exactly zero."
+    },
+    "create_vault": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "owner argument must authorize"
+      },
+      "inputs": [
+        {
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "name": "asset",
+          "type": "address"
+        },
+        {
+          "name": "activation_mode",
+          "type": {
+            "udt": {
+              "name": "ActivationMode"
+            }
+          }
+        },
+        {
+          "name": "check_in_period",
+          "type": "u64"
+        },
+        {
+          "name": "grace_period",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "u64",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Create an empty inheritance vault and return its id.\\n\\nThe vault starts unfunded; call [`HeirVaultContract::deposit`] to add\\nassets. `activation_mode` decides which conditions release it later \\xe2\\x80\\x94 see\\n[`ActivationMode`].\\n\\n* `owner` \\xe2\\x80\\x94 must authenticate; the only address that can configure,\\ncheck in, cancel or withdraw.\\n* `asset` \\xe2\\x80\\x94 a SEP-41 token contract. Probe-checked with `decimals()`.\\n* `check_in_period` \\xe2\\x80\\x94 seconds allowed between check-ins.\\n* `grace_period` \\xe2\\x80\\x94 recovery window after the check-in deadline."
+    },
+    "deposit": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "asset",
+          "type": "address"
+        },
+        {
+          "name": "amount",
+          "type": "i128"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Deposit `amount` of the vault's asset from the owner into the vault.\\n\\n`asset` must equal the vault's configured asset, which rejects a wrong\\ntoken before any transfer is attempted. Allowed while the vault is\\n`ACTIVE` or in `GRACE_PERIOD`."
+    },
+    "get_active_beneficiaries": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "Beneficiary"
+                  }
+                }
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Every active beneficiary, unpaged. Bounded by [`MAX_BENEFICIARIES`]."
+    },
+    "get_beneficiaries": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "BeneficiaryPage"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "One page of beneficiary slots, including deactivated ones."
+    },
+    "get_claim": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "beneficiary",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "ClaimRecord"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "The claim position of one beneficiary."
+    },
+    "get_claims": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "ClaimPage"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "One page of claim positions, including heirs that have not claimed."
+    },
+    "get_deadlines": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "Deadlines"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "`deadline`, `grace_end` and the current ledger timestamp."
+    },
+    "get_guardian_status": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "GuardianStatus"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Approvals recorded, threshold required, and whether the threshold is met."
+    },
+    "get_guardians": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "GuardianPage"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "One page of guardian slots, including deactivated ones."
+    },
+    "get_total_allocation": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "u32",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Sum of active allocations, in basis points."
+    },
+    "get_undistributed_balance": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "i128",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Amount on an activated vault that no heir has claimed yet."
+    },
+    "get_vault": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "VaultInfo"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Full vault detail plus deadline, grace end, derived status and readiness."
+    },
+    "get_vault_count": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [],
+      "outputs": [
+        "u64"
+      ],
+      "doc": "Total number of vaults ever created."
+    },
+    "get_vault_status": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "VaultStatus"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "The clock-adjusted lifecycle status."
+    },
+    "get_vaults_by_beneficiary": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "beneficiary",
+          "type": "address"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "BeneficiaryVaultPage"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "One page of vault ids in which a beneficiary is or was enrolled."
+    },
+    "get_vaults_by_owner": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "VaultPage"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "One page of an owner's vaults, newest ids in creation order."
+    },
+    "guardian_approve": {
+      "kind": "write",
+      "auth": {
+        "rule": "guardian",
+        "detail": "guardian argument must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "guardian",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Record the calling guardian's approval of the current activation attempt.\\n\\n`guardian` must authenticate. Each guardian may approve once per attempt;\\nan owner check-in clears all approvals. Approving does not release the\\nvault \\xe2\\x80\\x94 call [`HeirVaultContract::activate_vault`] once the threshold is met."
+    },
+    "is_claimable": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "bool",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "`true` when the vault's beneficiaries can claim right now."
+    },
+    "ping_beneficiary_index": {
+      "kind": "maintenance",
+      "auth": {
+        "rule": "permissionless",
+        "detail": "TTL refresh only; no state change"
+      },
+      "inputs": [
+        {
+          "name": "beneficiary",
+          "type": "address"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Refresh one bounded page of a beneficiary's vault index and the vaults it\\npoints at. Permissionless; returns paging metadata for the next page."
+    },
+    "ping_owner_index": {
+      "kind": "maintenance",
+      "auth": {
+        "rule": "permissionless",
+        "detail": "TTL refresh only; no state change"
+      },
+      "inputs": [
+        {
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Refresh one bounded page of an owner's vault index and the vaults it\\npoints at. Permissionless; returns paging metadata for the next page."
+    },
+    "ping_vault": {
+      "kind": "maintenance",
+      "auth": {
+        "rule": "permissionless",
+        "detail": "TTL refresh only; no state change"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Refresh one vault record's TTL and the contract instance TTL.\\n\\nPermissionless and does not modify vault state. Keeper services call\\nthis periodically (well inside the 30-day refresh threshold) so a live\\nvault never becomes archived."
+    },
+    "ping_vaults": {
+      "kind": "maintenance",
+      "auth": {
+        "rule": "permissionless",
+        "detail": "TTL refresh only; no state change"
+      },
+      "inputs": [
+        {
+          "name": "vault_ids",
+          "type": {
+            "vec": {
+              "element_type": "u64"
+            }
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": "u32",
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Refresh a bounded batch (1..=20) of vault records and the instance TTL.\\n\\nReturns the number of vault records that were readable and refreshed.\\nMissing ids are skipped; an empty or oversized batch fails with\\n[`HeirVaultError::InvalidBatchSize`]."
+    },
+    "remove_beneficiary": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "beneficiary",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Deactivate a beneficiary and release its allocation."
+    },
+    "remove_guardian": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "guardian",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Remove a guardian.\\n\\nRefused when it would leave a guardian-gated vault unable to reach its\\nthreshold, which is what stops an owner from stranding a vault's funds."
+    },
+    "schema_version": {
+      "kind": "read",
+      "auth": {
+        "rule": "none",
+        "detail": "no authorization required"
+      },
+      "inputs": [],
+      "outputs": [
+        "u32"
+      ],
+      "doc": "The schema version of the running contract code.\\n\\nCompare against a vault's own `schema_version` to detect a record written\\nby an older layout."
+    },
+    "set_guardian_threshold": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "threshold",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Set how many guardian approvals a release requires. Must satisfy\\n`1 <= threshold <= active guardians`."
+    },
+    "update_beneficiary": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "beneficiary",
+          "type": "address"
+        },
+        {
+          "name": "new_allocation_bps",
+          "type": "u32"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Change an active beneficiary's allocation."
+    },
+    "withdraw": {
+      "kind": "write",
+      "auth": {
+        "rule": "owner",
+        "detail": "stored vault owner must authorize"
+      },
+      "inputs": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "i128"
+        }
+      ],
+      "outputs": [
+        {
+          "result": {
+            "ok_type": {
+              "tuple": {
+                "value_types": []
+              }
+            },
+            "error_type": {
+              "udt": {
+                "name": "HeirVaultError"
+              }
+            }
+          }
+        }
+      ],
+      "doc": "Withdraw `amount` from a cancelled vault back to the owner."
+    }
+  },
+  "types": [
+    {
+      "udt_union_v0": {
+        "doc": "Which condition (or combination of conditions) releases a vault.\\n\\nHeirVault deliberately exposes the mode as explicit data rather than\\ninferring behaviour from guardian configuration, so the activation rules a\\nvault was created under stay auditable for its whole life.",
+        "lib": "",
+        "name": "ActivationMode",
+        "cases": [
+          {
+            "void_v0": {
+              "doc": "Release once `now >= deadline + grace_period`. Guardians are ignored.",
+              "name": "MissedCheckIn"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "Release as soon as the configured guardian threshold has approved,\\nregardless of the check-in deadline. Useful when the owner is known to\\nbe incapacitated rather than merely inactive.",
+              "name": "GuardianApproval"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "Release only once *both* the grace period has expired *and* the guardian\\nthreshold has approved. The most conservative mode.",
+              "name": "MultiCondition"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A single heir's slot inside a vault.\\n\\nSlots are never deleted: `remove_beneficiary` flips [`Beneficiary::active`]\\nto `false` and zeroes the allocation. Keeping the slot is what makes claim\\nhistory auditable after a beneficiary is dropped, and it lets the same\\naddress be re-added later without a duplicate slot.",
+        "lib": "",
+        "name": "Beneficiary",
+        "fields": [
+          {
+            "doc": "`false` once removed by the owner.",
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "doc": "Heir's Stellar account or contract address.",
+            "name": "address",
+            "type": "address"
+          },
+          {
+            "doc": "Share of the distribution balance, in basis points.",
+            "name": "allocation_bps",
+            "type": "u32"
+          },
+          {
+            "doc": "`true` once this heir has withdrawn its allocation.",
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "doc": "Total amount this heir has actually received.",
+            "name": "claimed_amount",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A page of beneficiary slots.",
+        "lib": "",
+        "name": "BeneficiaryPage",
+        "fields": [
+          {
+            "doc": "",
+            "name": "items",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "Beneficiary"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "meta",
+            "type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "One page of vault ids in which a beneficiary is or was enrolled.",
+        "lib": "",
+        "name": "BeneficiaryVaultPage",
+        "fields": [
+          {
+            "doc": "",
+            "name": "meta",
+            "type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            }
+          },
+          {
+            "doc": "Vault ids, newest first by the beneficiary index's insertion order.",
+            "name": "vault_ids",
+            "type": {
+              "vec": {
+                "element_type": "u64"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A page of claim positions.",
+        "lib": "",
+        "name": "ClaimPage",
+        "fields": [
+          {
+            "doc": "",
+            "name": "items",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "ClaimRecord"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "meta",
+            "type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "One heir's claim position, as reported by [`crate::claims`].",
+        "lib": "",
+        "name": "ClaimRecord",
+        "fields": [
+          {
+            "doc": "",
+            "name": "allocation_bps",
+            "type": "u32"
+          },
+          {
+            "doc": "",
+            "name": "beneficiary",
+            "type": "address"
+          },
+          {
+            "doc": "",
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "doc": "Amount actually transferred to this heir so far.",
+            "name": "claimed_amount",
+            "type": "i128"
+          },
+          {
+            "doc": "Share of the distribution balance before rounding.\\n\\nRounding dust (the difference between the sum of floored shares and the\\ndistribution balance) is paid to the last heir to claim, so the sum of\\nevery heir's actual payout is exactly `distribution_balance`.",
+            "name": "entitlement",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "udt_union_v0": {
+        "doc": "Every ledger key HeirVault ever writes.\\n\\nDeliberately a single enum: adding a variant is the only way to introduce a\\nnew namespace, which keeps the whole layout discoverable from one place.",
+        "lib": "",
+        "name": "DataKey",
+        "cases": [
+          {
+            "void_v0": {
+              "doc": "Next unallocated vault id. Instance storage.",
+              "name": "NextVaultId"
+            }
+          },
+          {
+            "tuple_v0": {
+              "doc": "A vault record, keyed by id. Persistent storage.",
+              "name": "Vault",
+              "type": [
+                "u64"
+              ]
+            }
+          },
+          {
+            "tuple_v0": {
+              "doc": "Number of vaults created by an owner. Persistent storage.",
+              "name": "OwnerVaultCount",
+              "type": [
+                "address"
+              ]
+            }
+          },
+          {
+            "tuple_v0": {
+              "doc": "Slot `index` of an owner's vault list, holding a vault id. Persistent storage.",
+              "name": "OwnerVault",
+              "type": [
+                "address",
+                "u32"
+              ]
+            }
+          },
+          {
+            "tuple_v0": {
+              "doc": "Number of vaults in which a beneficiary is or was enrolled. Persistent\\nstorage.",
+              "name": "BeneficiaryVaultCount",
+              "type": [
+                "address"
+              ]
+            }
+          },
+          {
+            "tuple_v0": {
+              "doc": "Slot `index` of a beneficiary's vault list, holding a vault id. Persistent\\nstorage. Parallel append-only index to `OwnerVault`, keyed by the\\nbeneficiary address. Present so an heir or an indexer can enumerate every\\nvault in which a given address is a beneficiary without scanning all\\nvaults.",
+              "name": "BeneficiaryVault",
+              "type": [
+                "address",
+                "u32"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "The two timestamps that drive the check-in and grace machinery.",
+        "lib": "",
+        "name": "Deadlines",
+        "fields": [
+          {
+            "doc": "`last_check_in + check_in_period`.",
+            "name": "deadline",
+            "type": "u64"
+          },
+          {
+            "doc": "`deadline + grace_period`.",
+            "name": "grace_end",
+            "type": "u64"
+          },
+          {
+            "doc": "Current ledger timestamp at the moment of the read.",
+            "name": "now",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A guardian's slot inside a vault, plus its vote on the current activation\\nattempt.",
+        "lib": "",
+        "name": "Guardian",
+        "fields": [
+          {
+            "doc": "`false` once removed by the owner.",
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "doc": "Guardian's Stellar account or contract address.",
+            "name": "address",
+            "type": "address"
+          },
+          {
+            "doc": "Vote on the *current* activation attempt. Reset to `false` by every\\nowner check-in, so a stale approval can never be replayed.",
+            "name": "approved",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A page of guardian slots.",
+        "lib": "",
+        "name": "GuardianPage",
+        "fields": [
+          {
+            "doc": "",
+            "name": "items",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "Guardian"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "meta",
+            "type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "Live guardian-approval position for one vault.",
+        "lib": "",
+        "name": "GuardianStatus",
+        "fields": [
+          {
+            "doc": "Approvals recorded for the current activation attempt.",
+            "name": "approvals",
+            "type": "u32"
+          },
+          {
+            "doc": "Number of active guardians.",
+            "name": "guardian_count",
+            "type": "u32"
+          },
+          {
+            "doc": "Approvals required to release a guardian-gated vault.",
+            "name": "threshold",
+            "type": "u32"
+          },
+          {
+            "doc": "`true` once `approvals >= threshold`, with a non-zero threshold and at\\nleast one guardian. This alone does not mean the vault can be activated:\\n[`crate::types::ActivationMode::MultiCondition`] also needs the grace\\nperiod to have expired.",
+            "name": "threshold_met",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "Paging metadata shared by every list endpoint.",
+        "lib": "",
+        "name": "PageMeta",
+        "fields": [
+          {
+            "doc": "`true` when at least one record exists beyond this page.",
+            "name": "has_more",
+            "type": "bool"
+          },
+          {
+            "doc": "Maximum number of records this page could contain (after clamping).",
+            "name": "limit",
+            "type": "u32"
+          },
+          {
+            "doc": "Offset to pass to fetch the next page, or `None` on the last page.",
+            "name": "next_offset",
+            "type": {
+              "option": {
+                "value_type": "u32"
+              }
+            }
+          },
+          {
+            "doc": "Offset this page started at.",
+            "name": "offset",
+            "type": "u32"
+          },
+          {
+            "doc": "Total number of records in the collection, ignoring the requested page.",
+            "name": "total",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "The complete stored state of one inheritance vault.\\n\\nField ordering is part of the XDR layout; append new fields at the end and\\nbump [`SCHEMA_VERSION`] when the layout changes.",
+        "lib": "",
+        "name": "Vault",
+        "fields": [
+          {
+            "doc": "Ledger timestamp at which the vault was activated (`0` while unactivated).",
+            "name": "activated_at",
+            "type": "u64"
+          },
+          {
+            "doc": "Which rules release this vault.",
+            "name": "activation_mode",
+            "type": {
+              "udt": {
+                "name": "ActivationMode"
+              }
+            }
+          },
+          {
+            "doc": "SEP-41 token contract this vault accepts and distributes.",
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "doc": "Internally tracked amount of `asset` held on this vault's behalf.\\n\\nAlways equals `distribution_balance - total_claimed` once activated.",
+            "name": "balance",
+            "type": "i128"
+          },
+          {
+            "doc": "Ordered heir slots (inactive slots retained for history).",
+            "name": "beneficiaries",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "Beneficiary"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "Maximum time the owner may go without checking in, in seconds.",
+            "name": "check_in_period",
+            "type": "u64"
+          },
+          {
+            "doc": "Number of heirs that have completed their claim.",
+            "name": "claimed_count",
+            "type": "u32"
+          },
+          {
+            "doc": "Ledger timestamp at creation.",
+            "name": "created_at",
+            "type": "u64"
+          },
+          {
+            "doc": "Balance snapshot taken at activation. Claim amounts are calculated\\nagainst this value and never against the live balance, so a later\\ntransfer can never change what an heir is owed.",
+            "name": "distribution_balance",
+            "type": "i128"
+          },
+          {
+            "doc": "Recovery window after the check-in deadline, in seconds.",
+            "name": "grace_period",
+            "type": "u64"
+          },
+          {
+            "doc": "Approvals recorded for the *current* activation attempt.",
+            "name": "guardian_approvals",
+            "type": "u32"
+          },
+          {
+            "doc": "Approvals required to release a guardian-gated vault.",
+            "name": "guardian_threshold",
+            "type": "u32"
+          },
+          {
+            "doc": "Ordered guardian slots.",
+            "name": "guardians",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "Guardian"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "Monotonic identifier, unique for the lifetime of the contract.",
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "doc": "Ledger timestamp of the most recent successful check-in.",
+            "name": "last_check_in",
+            "type": "u64"
+          },
+          {
+            "doc": "Ledger timestamp of the most recent status change, for off-chain auditing.",
+            "name": "last_status_change",
+            "type": "u64"
+          },
+          {
+            "doc": "The only address allowed to configure, check in, cancel and withdraw.",
+            "name": "owner",
+            "type": "address"
+          },
+          {
+            "doc": "Layout version of this stored record. See [`SCHEMA_VERSION`].",
+            "name": "schema_version",
+            "type": "u32"
+          },
+          {
+            "doc": "Persisted lifecycle state. See [`VaultStatus`] for the time-derived part.",
+            "name": "status",
+            "type": {
+              "udt": {
+                "name": "VaultStatus"
+              }
+            }
+          },
+          {
+            "doc": "Sum of every successful claim so far.",
+            "name": "total_claimed",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "Full detail for a single vault, including the values a client would\\notherwise have to recompute.",
+        "lib": "",
+        "name": "VaultInfo",
+        "fields": [
+          {
+            "doc": "`true` when this vault can be activated at the current ledger time,\\nassuming the guardian condition (if any) is already satisfied.",
+            "name": "activation_ready",
+            "type": "bool"
+          },
+          {
+            "doc": "`last_check_in + check_in_period`.",
+            "name": "deadline",
+            "type": "u64"
+          },
+          {
+            "doc": "Status adjusted for the current ledger timestamp.",
+            "name": "effective_status",
+            "type": {
+              "udt": {
+                "name": "VaultStatus"
+              }
+            }
+          },
+          {
+            "doc": "`deadline + grace_period`.",
+            "name": "grace_end",
+            "type": "u64"
+          },
+          {
+            "doc": "Approvals recorded so far for the current attempt.",
+            "name": "guardian_approvals",
+            "type": "u32"
+          },
+          {
+            "doc": "Approvals needed for a guardian-gated release.",
+            "name": "guardian_threshold",
+            "type": "u32"
+          },
+          {
+            "doc": "Sum of active allocations, in basis points.",
+            "name": "total_allocation_bps",
+            "type": "u32"
+          },
+          {
+            "doc": "The raw stored record.",
+            "name": "vault",
+            "type": {
+              "udt": {
+                "name": "Vault"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "A page of [`VaultSummary`] records.",
+        "lib": "",
+        "name": "VaultPage",
+        "fields": [
+          {
+            "doc": "",
+            "name": "items",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "VaultSummary"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "meta",
+            "type": {
+              "udt": {
+                "name": "PageMeta"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_union_v0": {
+        "doc": "Lifecycle state of a vault.\\n\\nThe state machine is intentionally small and each state has an exact set of\\nlegal operations (enforced in this crate, never in a frontend):\\n\\n| State          | deposit | edit beneficiaries/guardians | check_in | cancel/withdraw | claim |\\n|----------------|---------|------------------------------|----------|-----------------|-------|\\n| `Active`       | yes     | yes                          | yes      | yes             | no    |\\n| `GracePeriod`  | yes     | yes                          | yes      | yes             | no    |\\n| `Activated`    | no      | no                           | no       | no              | yes   |\\n| `Cancelled`    | no      | no                           | no       | withdraw only   | no    |\\n| `Completed`    | no      | no                           | no       | no              | no    |\\n\\n`Active` and `GracePeriod` are additionally time-derived: `GracePeriod`\\nbegins as soon as `now >= deadline`, even if no transaction has been sent in\\nthe meantime. Read entry ",
+        "lib": "",
+        "name": "VaultStatus",
+        "cases": [
+          {
+            "void_v0": {
+              "doc": "Owner is checking in on time; vault is fully editable.",
+              "name": "Active"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "The check-in deadline passed. The owner may still recover the vault by\\nchecking in, until the grace period expires.",
+              "name": "GracePeriod"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "Inheritance has been triggered. Configuration is frozen and\\nbeneficiaries may claim their allocations.",
+              "name": "Activated"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "The owner cancelled the vault. Remaining funds belong to the owner.",
+              "name": "Cancelled"
+            }
+          },
+          {
+            "void_v0": {
+              "doc": "Every beneficiary has claimed. The vault is finished and holds nothing.",
+              "name": "Completed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "doc": "Compact projection of [`Vault`] used by list endpoints.\\n\\nReturning this instead of the full vault keeps paged reads cheap: a page of\\ntwenty vaults never has to serialise twenty beneficiary vectors.",
+        "lib": "",
+        "name": "VaultSummary",
+        "fields": [
+          {
+            "doc": "",
+            "name": "activation_mode",
+            "type": {
+              "udt": {
+                "name": "ActivationMode"
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "doc": "",
+            "name": "balance",
+            "type": "i128"
+          },
+          {
+            "doc": "",
+            "name": "beneficiary_count",
+            "type": "u32"
+          },
+          {
+            "doc": "",
+            "name": "check_in_period",
+            "type": "u64"
+          },
+          {
+            "doc": "`last_check_in + check_in_period`.",
+            "name": "deadline",
+            "type": "u64"
+          },
+          {
+            "doc": "`deadline + grace_period`.",
+            "name": "grace_end",
+            "type": "u64"
+          },
+          {
+            "doc": "",
+            "name": "grace_period",
+            "type": "u64"
+          },
+          {
+            "doc": "",
+            "name": "guardian_count",
+            "type": "u32"
+          },
+          {
+            "doc": "",
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "doc": "",
+            "name": "last_check_in",
+            "type": "u64"
+          },
+          {
+            "doc": "",
+            "name": "owner",
+            "type": "address"
+          },
+          {
+            "doc": "",
+            "name": "schema_version",
+            "type": "u32"
+          },
+          {
+            "doc": "Clock-adjusted status, so clients never have to re-derive deadlines.",
+            "name": "status",
+            "type": {
+              "udt": {
+                "name": "VaultStatus"
+              }
+            }
+          },
+          {
+            "doc": "",
+            "name": "total_allocation_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": {
+    "type": "HeirVaultError",
+    "codes": {
+      "Unauthorized": 1,
+      "VaultNotFound": 2,
+      "VaultAlreadyExists": 3,
+      "InvalidAsset": 4,
+      "InvalidAddress": 5,
+      "NotInitialized": 6,
+      "InvalidAmount": 10,
+      "InvalidBeneficiary": 11,
+      "InvalidAllocation": 12,
+      "AllocationExceeded": 13,
+      "AllocationIncomplete": 14,
+      "NoBeneficiaries": 15,
+      "TooManyBeneficiaries": 16,
+      "DuplicateBeneficiary": 17,
+      "InvalidGuardian": 20,
+      "InvalidThreshold": 21,
+      "TooManyGuardians": 22,
+      "DuplicateGuardian": 23,
+      "AlreadyApproved": 24,
+      "ApprovalNotEnabled": 25,
+      "InvalidState": 30,
+      "VaultNotEditable": 31,
+      "AlreadyActivated": 32,
+      "NotActivated": 33,
+      "NotEligible": 34,
+      "VaultCancelled": 35,
+      "VaultCompleted": 36,
+      "DeadlineNotReached": 40,
+      "GracePeriodActive": 41,
+      "GracePeriodExpired": 42,
+      "InvalidPeriod": 43,
+      "AlreadyClaimed": 50,
+      "InsufficientBalance": 51,
+      "InvalidPageLimit": 60,
+      "ArithmeticOverflow": 61,
+      "InvalidBatchSize": 62
+    },
+    "code_to_name": {
+      "1": "Unauthorized",
+      "2": "VaultNotFound",
+      "3": "VaultAlreadyExists",
+      "4": "InvalidAsset",
+      "5": "InvalidAddress",
+      "6": "NotInitialized",
+      "10": "InvalidAmount",
+      "11": "InvalidBeneficiary",
+      "12": "InvalidAllocation",
+      "13": "AllocationExceeded",
+      "14": "AllocationIncomplete",
+      "15": "NoBeneficiaries",
+      "16": "TooManyBeneficiaries",
+      "17": "DuplicateBeneficiary",
+      "20": "InvalidGuardian",
+      "21": "InvalidThreshold",
+      "22": "TooManyGuardians",
+      "23": "DuplicateGuardian",
+      "24": "AlreadyApproved",
+      "25": "ApprovalNotEnabled",
+      "30": "InvalidState",
+      "31": "VaultNotEditable",
+      "32": "AlreadyActivated",
+      "33": "NotActivated",
+      "34": "NotEligible",
+      "35": "VaultCancelled",
+      "36": "VaultCompleted",
+      "40": "DeadlineNotReached",
+      "41": "GracePeriodActive",
+      "42": "GracePeriodExpired",
+      "43": "InvalidPeriod",
+      "50": "AlreadyClaimed",
+      "51": "InsufficientBalance",
+      "60": "InvalidPageLimit",
+      "61": "ArithmeticOverflow",
+      "62": "InvalidBatchSize"
+    }
+  },
+  "events": {
+    "beneficiary_added": {
+      "topics": [
+        "beneficiary_added",
+        "vault_id"
+      ],
+      "payload": [
+        "beneficiary",
+        "allocation_bps",
+        "total_allocation_bps"
+      ]
+    },
+    "beneficiary_removed": {
+      "topics": [
+        "beneficiary_removed",
+        "vault_id"
+      ],
+      "payload": [
+        "beneficiary",
+        "total_allocation_bps"
+      ]
+    },
+    "beneficiary_updated": {
+      "topics": [
+        "beneficiary_updated",
+        "vault_id"
+      ],
+      "payload": [
+        "beneficiary",
+        "old_allocation_bps",
+        "new_allocation_bps",
+        "total_allocation_bps"
+      ]
+    },
+    "check_in_completed": {
+      "topics": [
+        "check_in_completed",
+        "vault_id"
+      ],
+      "payload": [
+        "owner",
+        "last_check_in",
+        "next_deadline"
+      ]
+    },
+    "deposit_made": {
+      "topics": [
+        "deposit_made",
+        "vault_id"
+      ],
+      "payload": [
+        "depositor",
+        "amount",
+        "balance"
+      ]
+    },
+    "guardian_added": {
+      "topics": [
+        "guardian_added",
+        "vault_id"
+      ],
+      "payload": [
+        "guardian",
+        "guardian_count",
+        "threshold"
+      ]
+    },
+    "guardian_approved": {
+      "topics": [
+        "guardian_approved",
+        "vault_id"
+      ],
+      "payload": [
+        "guardian",
+        "approvals",
+        "threshold"
+      ]
+    },
+    "guardian_removed": {
+      "topics": [
+        "guardian_removed",
+        "vault_id"
+      ],
+      "payload": [
+        "guardian",
+        "guardian_count",
+        "threshold"
+      ]
+    },
+    "guardian_threshold_updated": {
+      "topics": [
+        "guardian_threshold_updated",
+        "vault_id"
+      ],
+      "payload": [
+        "threshold",
+        "guardian_count"
+      ]
+    },
+    "inheritance_claimed": {
+      "topics": [
+        "inheritance_claimed",
+        "vault_id"
+      ],
+      "payload": [
+        "beneficiary",
+        "amount",
+        "total_claimed",
+        "remaining",
+        "timestamp"
+      ]
+    },
+    "vault_activated": {
+      "topics": [
+        "vault_activated",
+        "vault_id"
+      ],
+      "payload": [
+        "activation_mode",
+        "distribution_balance",
+        "beneficiary_count",
+        "timestamp"
+      ]
+    },
+    "vault_cancelled": {
+      "topics": [
+        "vault_cancelled",
+        "vault_id"
+      ],
+      "payload": [
+        "owner",
+        "refundable_balance"
+      ]
+    },
+    "vault_completed": {
+      "topics": [
+        "vault_completed",
+        "vault_id"
+      ],
+      "payload": [
+        "total_distributed",
+        "beneficiary_count",
+        "timestamp"
+      ]
+    },
+    "vault_created": {
+      "topics": [
+        "vault_created",
+        "vault_id"
+      ],
+      "payload": [
+        "owner",
+        "asset",
+        "activation_mode",
+        "check_in_period",
+        "grace_period",
+        "timestamp"
+      ]
+    },
+    "withdrawal": {
+      "topics": [
+        "withdrawal",
+        "vault_id"
+      ],
+      "payload": [
+        "owner",
+        "amount",
+        "remaining_balance"
+      ]
+    }
+  },
+  "storage": {
+    "instance": {
+      "NextVaultId": {
+        "type": "u64",
+        "written_by": [
+          "create_vault"
+        ],
+        "purpose": "monotonic vault id allocator",
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      }
+    },
+    "persistent": {
+      "Vault": {
+        "key": [
+          "u64"
+        ],
+        "value": "Vault",
+        "written_by": [
+          "create_vault",
+          "deposit",
+          "add_beneficiary",
+          "remove_beneficiary",
+          "update_beneficiary",
+          "add_guardian",
+          "remove_guardian",
+          "set_guardian_threshold",
+          "guardian_approve",
+          "check_in",
+          "activate_vault",
+          "cancel_vault",
+          "withdraw",
+          "claim"
+        ],
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      },
+      "OwnerVaultCount": {
+        "key": [
+          "Address"
+        ],
+        "value": "u32",
+        "written_by": [
+          "create_vault"
+        ],
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      },
+      "OwnerVault": {
+        "key": [
+          "Address",
+          "u32"
+        ],
+        "value": "u64",
+        "written_by": [
+          "create_vault"
+        ],
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      },
+      "BeneficiaryVaultCount": {
+        "key": [
+          "Address"
+        ],
+        "value": "u32",
+        "written_by": [
+          "add_beneficiary"
+        ],
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      },
+      "BeneficiaryVault": {
+        "key": [
+          "Address",
+          "u32"
+        ],
+        "value": "u64",
+        "written_by": [
+          "add_beneficiary"
+        ],
+        "ttl_threshold_ledgers": 518400,
+        "ttl_extend_to_ledgers": 1555200
+      }
+    },
+    "temporary": {}
+  },
+  "transitions": {
+    "statuses": [
+      "Active",
+      "GracePeriod",
+      "Activated",
+      "Cancelled",
+      "Completed"
+    ],
+    "operations": {
+      "Active": {
+        "deposit": "allow",
+        "add_beneficiary": "allow",
+        "remove_beneficiary": "allow",
+        "update_beneficiary": "allow",
+        "add_guardian": "allow",
+        "remove_guardian": "allow",
+        "set_guardian_threshold": "allow",
+        "guardian_approve": "conditional_mode",
+        "check_in": "allow",
+        "activate_vault": "conditional_mode (DeadlineNotReached if clock not met)",
+        "cancel_vault": "allow",
+        "withdraw": "deny:InvalidState",
+        "claim": "deny:NotActivated"
+      },
+      "GracePeriod": {
+        "deposit": "allow",
+        "add_beneficiary": "allow",
+        "remove_beneficiary": "allow",
+        "update_beneficiary": "allow",
+        "add_guardian": "allow",
+        "remove_guardian": "allow",
+        "set_guardian_threshold": "allow",
+        "guardian_approve": "conditional_mode",
+        "check_in": "allow_before_grace_end; deny:GracePeriodExpired at/after grace_end",
+        "activate_vault": "conditional_mode (GracePeriodActive before grace_end)",
+        "cancel_vault": "allow (including after grace_end until activated)",
+        "withdraw": "deny:InvalidState",
+        "claim": "deny:NotActivated"
+      },
+      "Activated": {
+        "deposit": "deny:AlreadyActivated",
+        "add_beneficiary": "deny:AlreadyActivated",
+        "remove_beneficiary": "deny:AlreadyActivated",
+        "update_beneficiary": "deny:AlreadyActivated",
+        "add_guardian": "deny:AlreadyActivated",
+        "remove_guardian": "deny:AlreadyActivated",
+        "set_guardian_threshold": "deny:AlreadyActivated",
+        "guardian_approve": "deny:AlreadyActivated",
+        "check_in": "deny:AlreadyActivated",
+        "activate_vault": "deny:AlreadyActivated",
+        "cancel_vault": "deny:AlreadyActivated",
+        "withdraw": "deny:AlreadyActivated",
+        "claim": "allow (each active beneficiary once; last claimant absorbs rounding dust)"
+      },
+      "Cancelled": {
+        "deposit": "deny:VaultCancelled",
+        "add_beneficiary": "deny:VaultCancelled",
+        "remove_beneficiary": "deny:VaultCancelled",
+        "update_beneficiary": "deny:VaultCancelled",
+        "add_guardian": "deny:VaultCancelled",
+        "remove_guardian": "deny:VaultCancelled",
+        "set_guardian_threshold": "deny:VaultCancelled",
+        "guardian_approve": "deny:VaultCancelled",
+        "check_in": "deny:VaultCancelled",
+        "activate_vault": "deny:VaultCancelled",
+        "cancel_vault": "deny:VaultCancelled",
+        "withdraw": "allow (owner only, partial or full)",
+        "claim": "deny:VaultCancelled"
+      },
+      "Completed": {
+        "deposit": "deny:VaultCompleted",
+        "add_beneficiary": "deny:VaultCompleted",
+        "remove_beneficiary": "deny:VaultCompleted",
+        "update_beneficiary": "deny:VaultCompleted",
+        "add_guardian": "deny:VaultCompleted",
+        "remove_guardian": "deny:VaultCompleted",
+        "set_guardian_threshold": "deny:VaultCompleted",
+        "guardian_approve": "deny:VaultCompleted",
+        "check_in": "deny:VaultCompleted",
+        "activate_vault": "deny:VaultCompleted",
+        "cancel_vault": "deny:VaultCompleted",
+        "withdraw": "deny:VaultCompleted",
+        "claim": "deny:VaultCompleted"
+      }
+    },
+    "modes": {
+      "MissedCheckIn": {
+        "clock_required": true,
+        "guardians_required": false,
+        "guardian_votes_allowed": false
+      },
+      "GuardianApproval": {
+        "clock_required": false,
+        "guardians_required": true,
+        "guardian_votes_allowed": true
+      },
+      "MultiCondition": {
+        "clock_required": true,
+        "guardians_required": true,
+        "guardian_votes_allowed": true
+      }
+    }
+  }
+}

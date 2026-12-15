@@ -4,12 +4,18 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { DashboardStats } from "@/components/dashboard/DashboardStats";
+import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { StatusBanners } from "@/components/layout/StatusBanners";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { VaultFilters, groupVaults, type VaultGroup } from "@/components/vault/VaultFilters";
 import { VaultList } from "@/components/vault/VaultList";
+import { VaultStatusBadge } from "@/components/vault/VaultStatusBadge";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { AddressDisplay } from "@/components/ui/AddressDisplay";
+import { useBeneficiaryVaults } from "@/hooks/useBeneficiaryVaults";
+import { deriveVaultState } from "@/lib/vault/calculations";
 import { useVault } from "@/hooks/useVault";
 import { useWallet } from "@/hooks/useWallet";
 
@@ -20,9 +26,22 @@ export default function DashboardPage() {
 
   const ownedVaults = useMemo(() => {
     if (!address) return vaults;
-    const mine = vaults.filter((vault) => vault.owner === address);
-    return mine.length > 0 ? mine : vaults;
+    return vaults.filter((vault) => vault.owner === address);
   }, [address, vaults]);
+
+  const {
+    vaultIds: beneficiaryVaultIds,
+    loading: beneficiaryLoading,
+    error: beneficiaryError,
+  } = useBeneficiaryVaults();
+
+  const beneficiaryVaults = useMemo(
+    () =>
+      beneficiaryVaultIds
+        .map((vaultId) => vaults.find((vault) => vault.id === vaultId))
+        .filter((vault): vault is NonNullable<typeof vault> => Boolean(vault)),
+    [beneficiaryVaultIds, vaults],
+  );
 
   const filtered = useMemo(() => groupVaults(ownedVaults, group), [group, ownedVaults]);
 
@@ -50,9 +69,9 @@ export default function DashboardPage() {
       <StatusBanners className="space-y-3" />
 
       {status !== "connected" && (
-        <Alert tone="info" title="Showing every vault in this environment">
-          Connect a wallet to filter the dashboard to vaults you own. Read-only data stays available without a
-          wallet.
+        <Alert tone="info" title="Connect a wallet to load your vaults">
+          Vault ownership is scoped to your Stellar address. Connect a wallet to read the vaults you own and
+          the allocations assigned to you. Public verification remains available without a wallet.
         </Alert>
       )}
 
@@ -77,9 +96,11 @@ export default function DashboardPage() {
           loading={loading}
           emptyTitle={group === "all" ? "No vaults yet" : "Nothing in this group"}
           emptyDescription={
-            group === "all"
-              ? "Create an inheritance vault to define how your assets reach the people you care about."
-              : "No vault currently has this status. Try another filter."
+            status !== "connected"
+              ? "Connect your Stellar wallet to read the vaults owned by your address."
+              : group === "all"
+                ? "Create an inheritance vault to define how your assets reach the people you care about."
+                : "No vault currently has this status. Try another filter."
           }
           emptyAction={
             group === "all" ? (
@@ -97,6 +118,58 @@ export default function DashboardPage() {
           }
         />
       </section>
+
+      <RecentActivity vaults={ownedVaults} />
+
+      {address && (
+        <Card>
+          <CardHeader
+            title="Your beneficiary assignments"
+            description="Vaults on this network where your wallet is a named beneficiary. Open one to review your allocation and claim eligibility."
+          />
+          <CardBody className="space-y-4">
+            {beneficiaryLoading && (
+              <p className="text-sm text-muted" aria-busy="true">
+                Reading beneficiary index from the contract…
+              </p>
+            )}
+            {beneficiaryError && (
+              <Alert tone="danger" title="Could not read beneficiary assignments">
+                {beneficiaryError}
+              </Alert>
+            )}
+            {!beneficiaryLoading && !beneficiaryError && beneficiaryVaults.length === 0 && (
+              <p className="text-sm text-muted">
+                No vault lists <AddressDisplay address={address} /> as a beneficiary on this network.
+              </p>
+            )}
+            {beneficiaryVaults.length > 0 && (
+              <ul className="space-y-3">
+                {beneficiaryVaults.map((vault) => {
+                  const state = deriveVaultState(vault);
+                  return (
+                    <li
+                      key={vault.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-content-strong">{vault.name}</p>
+                        <p className="mt-0.5 font-mono text-xs text-muted">Vault #{vault.id}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <VaultStatusBadge status={state.status} />
+                        <Link href={`/inherit/${vault.id}`} className="hv-link text-sm">
+                          Open inheritance page
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      )}
     </div>
   );
 }

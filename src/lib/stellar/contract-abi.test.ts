@@ -19,6 +19,9 @@
  * depends on the network.
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { Address, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -45,39 +48,11 @@ import {
   readVaultCount,
 } from "./contract";
 
-/** Entrypoints exported by `contracts/heirvault/src/lib.rs` (contract v0.1.0). */
-const CONTRACT_ENTRYPOINTS = [
-  "create_vault",
-  "deposit",
-  "add_beneficiary",
-  "remove_beneficiary",
-  "update_beneficiary",
-  "get_beneficiaries",
-  "get_active_beneficiaries",
-  "get_total_allocation",
-  "add_guardian",
-  "remove_guardian",
-  "set_guardian_threshold",
-  "guardian_approve",
-  "get_guardians",
-  "get_guardian_status",
-  "check_in",
-  "activate_vault",
-  "cancel_vault",
-  "withdraw",
-  "claim",
-  "get_claims",
-  "get_claim",
-  "get_undistributed_balance",
-  "get_vault",
-  "get_vault_status",
-  "get_deadlines",
-  "is_claimable",
-  "get_vaults_by_owner",
-  "get_vault_count",
-  "get_vaults_by_beneficiary",
-  "schema_version",
-] as const;
+/** Generated contract specification is the ABI source of truth. */
+const SPEC = JSON.parse(
+  readFileSync(path.resolve(process.cwd(), "contracts/heirvault-contract-spec.json"), "utf8"),
+) as { functions: Record<string, unknown> };
+const CONTRACT_ENTRYPOINTS = Object.keys(SPEC.functions);
 
 /** Entrypoints the frontend used to invent, which the contract never had. */
 const INVENTED_ENTRYPOINTS = [

@@ -17,6 +17,7 @@ const TYPE_LABELS: Record<VaultTransactionType, string> = {
   activation: "Activation",
   claim: "Claim",
   cancel: "Cancellation",
+  withdraw: "Withdrawal",
 };
 
 export function TransactionHistoryTable({ transactions }: { transactions: VaultTransaction[] }) {

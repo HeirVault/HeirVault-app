@@ -27,42 +27,39 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import type { xdr } from "@stellar/stellar-sdk";
-
 import { useWallet } from "@/hooks/useWallet";
 import {
   activationModeFromTrigger,
-  buildActivateVaultOp,
-  buildAddBeneficiaryOp,
-  buildAddGuardianOp,
-  buildCancelVaultOp,
-  buildCheckInOp,
-  buildClaimOp,
-  buildCreateVaultOp,
-  buildDepositOp,
-  buildGuardianApproveOp,
-  buildSetGuardianThresholdOp,
   ContractNotConfiguredError,
   getContractConfig,
   isContractConfigured,
-  readVaultIdFromReturnValue,
 } from "@/lib/stellar/contract";
 import { getTransactionUrl } from "@/lib/stellar/explorer";
 import { getNetworkConfig } from "@/lib/stellar/network";
 import {
   ConfirmationTimeoutError,
+  HeirVaultContractError,
+  SimulationError,
   TransactionFailedError,
   WalletRejectedError,
-  submitOperation,
+  type ActivationMode,
+  type HeirVaultClient,
   type TransactionPhase as SdkTransactionPhase,
+  type TxSuccess,
 } from "heirvault-sdk";
 
-import { createSdkClient, walletSigner } from "@/lib/sdk/heirvault";
-import { IDLE_TRANSACTION, type SubmitResult, type TransactionState } from "@/lib/stellar/transactions";
-import { deriveVaultState, toBaseUnits } from "@/lib/vault/calculations";
+import { mergeFetchedVaults } from "@/hooks/vaultCache";
+import { createSdkClient } from "@/lib/sdk/heirvault";
+import {
+  IDLE_TRANSACTION,
+  type TransactionState,
+  type TransactionPhase,
+} from "@/lib/stellar/transactions";
+import { deriveVaultState, fromBaseUnits, toBaseUnits } from "@/lib/vault/calculations";
 import {
   createDefaultRepository,
   createVaultFromDraft,
@@ -82,6 +79,8 @@ export interface VaultContextValue {
   transaction: TransactionState;
   refresh: () => Promise<void>;
   getVault: (id: string) => Vault | undefined;
+  /** Read one vault by id from the active repository when it is not cached. */
+  fetchVault: (id: string) => Promise<Vault | null>;
   /** Persist a locally-configured draft. Never implies on-chain state. */
   saveDraft: (draft: VaultDraft, owner: string) => Promise<Vault>;
   saveVault: (vault: Vault) => Promise<void>;
@@ -94,6 +93,19 @@ export interface VaultContextValue {
   approveActivation: (vaultId: string) => Promise<TransactionState>;
   triggerActivation: (vaultId: string) => Promise<TransactionState>;
   claim: (vaultId: string, beneficiaryAddress: string) => Promise<TransactionState>;
+  withdraw: (vaultId: string, amount: string) => Promise<TransactionState>;
+  addBeneficiary: (
+    vaultId: string,
+    beneficiaryAddress: string,
+    allocationBps: number,
+    label?: string,
+  ) => Promise<TransactionState>;
+  updateBeneficiary: (
+    vaultId: string,
+    beneficiaryAddress: string,
+    allocationBps: number,
+  ) => Promise<TransactionState>;
+  removeBeneficiary: (vaultId: string, beneficiaryAddress: string) => Promise<TransactionState>;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -102,7 +114,7 @@ const NOT_CONFIGURED =
   "No HeirVault contract is configured in this environment. Set NEXT_PUBLIC_HEIRVAULT_CONTRACT_ID.";
 
 /** Map an SDK transaction phase onto the app's UI phase vocabulary. */
-function mapSdkPhase(phase: SdkTransactionPhase): TransactionState["phase"] {
+function mapSdkPhase(phase: SdkTransactionPhase): TransactionPhase {
   switch (phase) {
     case "awaiting-signature":
       return "awaiting-signature";
@@ -133,7 +145,17 @@ function toTransactionState(error: unknown): TransactionState {
     return { phase: "pending", hash: error.hash, error: error.message };
   }
   if (error instanceof TransactionFailedError) {
-    return { phase: "failed", hash: error.hash, error: error.message };
+    return {
+      phase: "failed",
+      hash: error.hash,
+      error: humanizeContractError(error),
+    };
+  }
+  if (error instanceof SimulationError) {
+    return { phase: "failed", error: `The contract rejected this call: ${error.message}` };
+  }
+  if (error instanceof HeirVaultContractError) {
+    return { phase: "failed", error: `The contract rejected this call: ${error.message}` };
   }
   return {
     phase: "failed",
@@ -141,9 +163,24 @@ function toTransactionState(error: unknown): TransactionState {
   };
 }
 
-/** Outcome of one build → simulate → sign → submit → confirm round trip. */
-type OperationOutcome =
-  | { ok: true; result: SubmitResult }
+/** Add an actionable hint for the most common contract error categories. */
+function humanizeContractError(error: Error): string {
+  const message = error.message;
+  if (/not authorized|require_auth|unauthorized/i.test(message)) {
+    return `${message} Only the account authorized by the contract can perform this action.`;
+  }
+  if (/insufficient|balance/i.test(message)) {
+    return `${message} Check that your wallet holds enough of the asset and the account reserve.`;
+  }
+  if (/not eligible|#34/i.test(message)) {
+    return `${message} The vault's activation conditions are not satisfied yet.`;
+  }
+  return message;
+}
+
+/** Outcome of one SDK write round trip. */
+type SdkOutcome<T> =
+  | { ok: true; result: TxSuccess<T> }
   | { ok: false; state: TransactionState };
 
 /** Guards shared by every write action. */
@@ -161,21 +198,24 @@ function recordTransaction(vault: Vault, transaction: VaultTransaction): Vault {
 
 function historyEntry(
   type: VaultTransactionType,
-  result: SubmitResult,
+  result: Pick<TxSuccess<unknown>, "hash" | "ledger">,
+  timestamp = new Date().toISOString(),
 ): VaultTransaction {
   return {
     hash: result.hash,
     type,
     status: "success",
     ledger: result.ledger,
-    timestamp: new Date().toISOString(),
+    timestamp,
     explorerUrl: getTransactionUrl(result.hash) ?? undefined,
   };
 }
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const wallet = useWallet();
+  const signWithWallet = wallet.sign;
   const [vaults, setVaults] = useState<Vault[]>([]);
+  const fetchedIdsRef = useRef<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [transaction, setTransaction] = useState<TransactionState>(IDLE_TRANSACTION);
@@ -192,10 +232,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
+    if (!wallet.address && repository.source === "soroban-contract") {
+      setVaults([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      setVaults(await repository.list());
+      const listed = await repository.list();
+      setVaults((current) => mergeFetchedVaults(listed, current, fetchedIdsRef.current));
     } catch (listError) {
       setVaults([]);
       setError(
@@ -206,15 +253,32 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [repository]);
+  }, [repository, wallet.address]);
 
   useEffect(() => {
+    fetchedIdsRef.current = new Set();
     void refresh();
   }, [refresh]);
 
   const getVault = useCallback(
     (id: string) => vaults.find((vault) => vault.id === id),
     [vaults],
+  );
+
+  const fetchVault = useCallback(
+    async (id: string) => {
+      const fetched = await repository.get(id);
+      if (fetched) {
+        fetchedIdsRef.current.add(fetched.id);
+        setVaults((current) =>
+          current.some((entry) => entry.id === fetched.id)
+            ? current.map((entry) => (entry.id === fetched.id ? fetched : entry))
+            : [...current, fetched],
+        );
+      }
+      return fetched;
+    },
+    [repository],
   );
 
   const saveVault = useCallback(
@@ -307,66 +371,73 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [contractConfigured, network.label, vaults, wallet.address, wallet.networkMatches],
   );
 
-  /**
-   * Build → simulate → sign → submit → confirm.
-   *
-   * Sets the in-flight phases itself; the caller decides what the terminal
-   * phase means (a multi-step deploy only reports success at the very end).
-   */
-  const runOperations = useCallback(
-    async (address: string, operations: xdr.Operation[]): Promise<OperationOutcome> => {
-      if (operations.length === 0) {
-        return { ok: false, state: failure("Nothing to submit.") };
-      }
-
-      setTransaction({ phase: "building" });
+  /** Re-read the vault after a confirmed write so chain state wins. */
+  const refreshAfterWrite = useCallback(
+    async (vaultId: string) => {
       try {
-        const client = createSdkClient({ address, sign: (envelope) => wallet.sign(envelope) });
-        const signer = walletSigner(address, (envelope) => wallet.sign(envelope));
-
-        let last: { hash: string; ledger?: number; rawReturnValue?: xdr.ScVal } | undefined;
-        // Soroban permits exactly one `invokeHostFunction` per transaction, so
-        // each operation is submitted as its own transaction. That is also what
-        // makes a partially completed multi-step deploy resumable.
-        for (const operation of operations) {
-          const result = await submitOperation<unknown>({
-            server: client.getServer(),
-            networkPassphrase: client.network.passphrase,
-            signer,
-            sourceAddress: address,
-            operation,
-            decode: (native) => native,
-            onPhase: (phase) => setTransaction({ phase: mapSdkPhase(phase) }),
-          });
-          last = { hash: result.hash, ledger: result.ledger, rawReturnValue: result.rawReturnValue };
+        const fresh = await repository.get(vaultId);
+        if (fresh) {
+          await saveVault(fresh);
+          return fresh;
         }
-
-        return {
-          ok: true,
-          result: {
-            hash: last!.hash,
-            status: "success",
-            ledger: last!.ledger,
-            returnValue: last!.rawReturnValue,
-          },
-        };
-      } catch (actionError) {
-        return { ok: false, state: toTransactionState(actionError) };
+      } catch {
+        // The write is already confirmed and saved locally; a failed refresh
+        // must not turn a success into a failure. The next manual refresh retries.
       }
+      return null;
     },
-    [wallet],
+    [repository, saveVault],
   );
 
   /**
-   * A single-transaction action.
+   * Run one official-SDK write (simulate → sign → submit → confirm).
    *
-   * @param mutate Applied to the stored vault only after on-chain success.
+   * Phases are mirrored into the UI transaction state; errors are mapped onto
+   * the app's honest terminal states. Rejection, timeout and failure are never
+   * reported as success.
    */
-  const execute = useCallback(
-    async (
+  const runSdk = useCallback(
+    async <T,>(
+      address: string,
+      action: (
+        client: HeirVaultClient,
+        onPhase: (phase: SdkTransactionPhase) => void,
+      ) => Promise<TxSuccess<T>>,
+    ): Promise<SdkOutcome<T>> => {
+      setTransaction({ phase: "building", timestamp: new Date().toISOString() });
+      try {
+        const client = createSdkClient({
+          address,
+          sign: (envelope) => signWithWallet(envelope),
+        });
+        const result = await action(client, (phase) => {
+          setTransaction({ phase: mapSdkPhase(phase), timestamp: new Date().toISOString() });
+        });
+        return { ok: true, result };
+      } catch (actionError) {
+        const state = toTransactionState(actionError);
+        setTransaction(state);
+        return { ok: false, state };
+      }
+    },
+    [signWithWallet],
+  );
+
+  /**
+   * A single-transaction action backed by an official SDK client method.
+   *
+   * @param mutate Applied locally only after on-chain confirmation, then the
+   *               vault is re-read from the contract.
+   */
+  const executeSdk = useCallback(
+    async <T,>(
       vaultId: string,
       type: VaultTransactionType,
-      buildOps: (vault: Vault, address: string) => xdr.Operation[],
+      action: (
+        client: HeirVaultClient,
+        address: string,
+        onPhase: (phase: SdkTransactionPhase) => void,
+      ) => Promise<TxSuccess<T>>,
       mutate: (vault: Vault, hash: string, ledger?: number) => Vault,
     ): Promise<TransactionState> => {
       const prepared = preflight(vaultId);
@@ -376,7 +447,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       }
       const { vault, address } = prepared;
 
-      const outcome = await runOperations(address, buildOps(vault, address));
+      const outcome = await runSdk(address, (client, onPhase) =>
+        action(client, address, onPhase),
+      );
       if (!outcome.ok) {
         setTransaction(outcome.state);
         return outcome.state;
@@ -388,24 +461,31 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         historyEntry(type, result),
       );
       await saveVault(updated);
+      const fresh = await refreshAfterWrite(vault.id);
 
       const state: TransactionState = {
         phase: "success",
         hash: result.hash,
         ledger: result.ledger,
+        timestamp: new Date().toISOString(),
       };
       setTransaction(state);
+      if (fresh) {
+        setVaults((current) =>
+          current.map((entry) => (entry.id === fresh.id ? fresh : entry)),
+        );
+      }
       return state;
     },
-    [preflight, runOperations, saveVault],
+    [preflight, refreshAfterWrite, runSdk, saveVault],
   );
 
   /**
-   * Deploy a draft: `create_vault` → read the returned id → configure
-   * beneficiaries/guardians → optional first deposit.
+   * Deploy a draft through the SDK's official client methods:
+   * `createVault` → configure beneficiaries/guardians → optional first deposit.
    *
    * Each step is confirmed before the next begins, and success is only
-   * reported once every step has been confirmed. The created vault is
+   * reported once every requested step has been confirmed. The created vault is
    * persisted as soon as its id is known, so a later failure never loses it.
    */
   const deployVault = useCallback(
@@ -426,39 +506,35 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return state;
       }
 
-      // ── Step 1: create_vault(owner, asset, mode, check_in, grace) → u64 ──
-      const created = await runOperations(address, [
-        buildCreateVaultOp({
-          owner: address,
-          assetContractId,
-          activationMode: activationModeFromTrigger(vault.activation.trigger),
-          checkInPeriodSeconds: Math.round(vault.activation.checkInIntervalDays * 86_400),
-          gracePeriodSeconds: Math.round(vault.activation.gracePeriodDays * 86_400),
-        }),
-      ]);
+      // ── Step 1: createVault(owner, asset, mode, check_in, grace) → u64 ──
+      const created = await runSdk(address, (client, onPhase) =>
+        client.createVault(
+          {
+            owner: address,
+            asset: assetContractId,
+            activationMode: activationModeFromTrigger(vault.activation.trigger) as ActivationMode,
+            checkInPeriodSeconds: Math.round(vault.activation.checkInIntervalDays * 86_400),
+            gracePeriodSeconds: Math.round(vault.activation.gracePeriodDays * 86_400),
+          },
+          { onPhase },
+        ),
+      );
       if (!created.ok) {
         setTransaction(created.state);
         return created.state;
       }
 
-      let onChainId: string;
-      try {
-        onChainId = readVaultIdFromReturnValue(created.result.returnValue);
-      } catch (decodeError) {
+      const onChainId = created.result.value.toString();
+      if (!/^\d+$/.test(onChainId)) {
         const state: TransactionState = {
           phase: "failed",
           hash: created.result.hash,
-          error:
-            `The vault was created on-chain (transaction ${created.result.hash}) but its id ` +
-            `could not be read back: ${
-              decodeError instanceof Error ? decodeError.message : String(decodeError)
-            } Refresh the dashboard to find it.`,
+          error: `The vault was created (transaction ${created.result.hash}) but returned an invalid id.`,
         };
         setTransaction(state);
         return state;
       }
 
-      // Persist the deployed vault immediately, under its on-chain id.
       const deployed: Vault = {
         ...vault,
         id: onChainId,
@@ -486,93 +562,105 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
       const amend = (base: TransactionState, step: string): TransactionState => ({
         ...base,
+        vaultId: onChainId,
         error:
           `Vault ${onChainId} was created (transaction ${created.result.hash}), but ${step}: ` +
           `${base.error ?? "unknown error"}`,
       });
 
-      // ── Step 2: add beneficiaries, guardians and the threshold ──
-      const configOps: xdr.Operation[] = [
-        ...vault.beneficiaries.map((beneficiary) =>
-          buildAddBeneficiaryOp({
-            vaultId: onChainId,
-            beneficiaryAddress: beneficiary.address,
-            allocationBps: beneficiary.allocationBps,
-          }),
-        ),
-        ...vault.guardians.map((guardian) =>
-          buildAddGuardianOp({ vaultId: onChainId, guardianAddress: guardian.address }),
-        ),
-      ];
-      if (vault.guardians.length > 0) {
-        // `set_guardian_threshold` requires 1 <= threshold <= active guardians;
-        // validation keeps the draft inside that range, and the contract is the
-        // final authority.
-        configOps.push(
-          buildSetGuardianThresholdOp({
-            vaultId: onChainId,
-            threshold: vault.activation.guardianThreshold,
-          }),
-        );
-      }
-
-      if (configOps.length > 0) {
-        const configured = await runOperations(address, configOps);
-        if (!configured.ok) {
-          const state = amend(configured.state, "configuring its beneficiaries/guardians failed");
+      const runStep = async <T,>(
+        type: VaultTransactionType,
+        step: string,
+        action: (
+          client: HeirVaultClient,
+          onPhase: (phase: SdkTransactionPhase) => void,
+        ) => Promise<TxSuccess<T>>,
+      ): Promise<{ ok: true } | { ok: false; state: TransactionState }> => {
+        const outcome = await runSdk(address, action);
+        if (!outcome.ok) {
+          const state = amend(outcome.state, step);
           setTransaction(state);
-          return state;
+          return { ok: false, state };
         }
-        const entries: VaultTransaction[] = [];
-        if (vault.beneficiaries.length > 0) {
-          entries.push(historyEntry("beneficiary-update", configured.result));
+        deployed.transactions = recordTransaction(
+          deployed,
+          historyEntry(type, outcome.result),
+        ).transactions;
+        try {
+          await saveVault(deployed);
+        } catch {
+          // Local overlay failure is reported by the caller's next persistence attempt.
         }
-        if (vault.guardians.length > 0) {
-          entries.push(historyEntry("guardian-update", configured.result));
-        }
-        entries.forEach((entry) => {
-          deployed.transactions = recordTransaction(deployed, entry).transactions;
-        });
-        await saveVault(deployed);
+        return { ok: true };
+      };
+
+      // ── Step 2: beneficiaries, guardians and threshold ──
+      for (const beneficiary of vault.beneficiaries) {
+        const step = await runStep("beneficiary-update", "adding a beneficiary failed", (client, onPhase) =>
+          client.addBeneficiary(onChainId, beneficiary.address, beneficiary.allocationBps, { onPhase }),
+        );
+        if (!step.ok) return step.state;
+      }
+      for (const guardian of vault.guardians) {
+        const step = await runStep("guardian-update", "adding a guardian failed", (client, onPhase) =>
+          client.addGuardian(onChainId, guardian.address, { onPhase }),
+        );
+        if (!step.ok) return step.state;
+      }
+      if (vault.guardians.length > 0) {
+        const step = await runStep(
+          "guardian-update",
+          "setting the guardian threshold failed",
+          (client, onPhase) =>
+            client.setGuardianThreshold(onChainId, vault.activation.guardianThreshold, { onPhase }),
+        );
+        if (!step.ok) return step.state;
       }
 
       // ── Step 3: first deposit (the contract creates the vault unfunded) ──
       const amount = toBaseUnits(vault.asset.amount || "0", vault.asset.decimals);
       if (amount > 0n) {
-        const funded = await runOperations(address, [
-          buildDepositOp({ vaultId: onChainId, assetContractId, amount }),
-        ]);
-        if (!funded.ok) {
-          const state = amend(funded.state, "the first deposit failed");
-          setTransaction(state);
-          return state;
-        }
+        const step = await runStep("deposit", "the first deposit failed", (client, onPhase) =>
+          client.deposit(onChainId, amount, { assetContractId, onPhase }),
+        );
+        if (!step.ok) return step.state;
         deployed.asset = { ...deployed.asset, amount: vault.asset.amount };
-        deployed.transactions = recordTransaction(
-          deployed,
-          historyEntry("deposit", funded.result),
-        ).transactions;
-        await saveVault(deployed);
+        try {
+          await saveVault(deployed);
+        } catch {
+          // covered by the final refresh below
+        }
       }
 
+      await refreshAfterWrite(onChainId);
       const lastEntry = deployed.transactions[deployed.transactions.length - 1];
       const state: TransactionState = {
         phase: "success",
         hash: lastEntry?.hash ?? created.result.hash,
         ledger: lastEntry?.ledger ?? created.result.ledger,
+        timestamp: new Date().toISOString(),
+        vaultId: onChainId,
       };
       setTransaction(state);
       return state;
     },
-    [contractConfig.assetContractId, contractConfig.contractId, preflightDraft, removeVault, runOperations, saveVault],
+    [
+      contractConfig.assetContractId,
+      contractConfig.contractId,
+      preflightDraft,
+      refreshAfterWrite,
+      removeVault,
+      runSdk,
+      saveVault,
+    ],
   );
 
   const checkIn = useCallback(
     (vaultId: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "check-in",
-        (vault) => [buildCheckInOp({ vaultId: vault.id })],
+        (client, _address, onPhase) => client.checkIn(vaultId, { onPhase }),
         (vault) => {
           const withCheckIn: Vault = {
             ...vault,
@@ -585,86 +673,104 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           };
         },
       ),
-    [execute],
+    [executeSdk],
   );
 
   const deposit = useCallback(
     (vaultId: string, amount: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "deposit",
-        (vault) => [
-          buildDepositOp({
-            vaultId: vault.id,
-            assetContractId: vault.asset.contractId || contractConfig.assetContractId || "",
-            amount: toBaseUnits(amount, vault.asset.decimals),
-          }),
-        ],
-        (vault) => ({
-          ...vault,
-          asset: {
-            ...vault.asset,
-            amount: (Number(vault.asset.amount) + Number(amount)).toFixed(
-              Math.min(vault.asset.decimals, 7),
-            ),
-          },
-        }),
+        (client, _address, onPhase) => {
+          const target = vaults.find((entry) => entry.id === vaultId);
+          const decimals = target?.asset.decimals ?? contractConfig.assetDecimals;
+          return client.deposit(
+            vaultId,
+            toBaseUnits(amount, decimals),
+            {
+              assetContractId:
+                target?.asset.contractId || contractConfig.assetContractId || undefined,
+              onPhase,
+            },
+          );
+        },
+        (vault) => {
+          const decimals = vault.asset.decimals;
+          const next = toBaseUnits(vault.asset.amount || "0", decimals) + toBaseUnits(amount, decimals);
+          return {
+            ...vault,
+            asset: { ...vault.asset, amount: fromBaseUnits(next, decimals) },
+          };
+        },
       ),
-    [contractConfig.assetContractId, execute],
+    [contractConfig.assetContractId, contractConfig.assetDecimals, executeSdk, vaults],
+  );
+
+  const withdraw = useCallback(
+    (vaultId: string, amount: string) =>
+      executeSdk(
+        vaultId,
+        "withdraw",
+        (client, _address, onPhase) => {
+          const target = vaults.find((entry) => entry.id === vaultId);
+          const decimals = target?.asset.decimals ?? contractConfig.assetDecimals;
+          return client.withdraw(vaultId, toBaseUnits(amount, decimals), { onPhase });
+        },
+        (vault) => {
+          const decimals = vault.asset.decimals;
+          const current = toBaseUnits(vault.asset.amount || "0", decimals);
+          const delta = toBaseUnits(amount, decimals);
+          const remaining = current > delta ? current - delta : 0n;
+          return {
+            ...vault,
+            asset: { ...vault.asset, amount: fromBaseUnits(remaining, decimals) },
+          };
+        },
+      ),
+    [contractConfig.assetDecimals, executeSdk, vaults],
   );
 
   const cancelVault = useCallback(
     (vaultId: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "cancel",
-        (vault) => [buildCancelVaultOp({ vaultId: vault.id })],
+        (client, _address, onPhase) => client.cancelVault(vaultId, { onPhase }),
         (vault) => ({ ...vault, status: "cancelled", cancelledAt: new Date().toISOString() }),
       ),
-    [execute],
+    [executeSdk],
   );
 
   /** A guardian records its approval of the current activation attempt. */
   const approveActivation = useCallback(
     (vaultId: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "guardian-approval",
-        (vault, address) => [buildGuardianApproveOp({ vaultId: vault.id, guardianAddress: address })],
-        (vault) => {
-          const approver = wallet.address ?? "";
-          return {
-            ...vault,
-            activationApprovals: Array.from(new Set([...vault.activationApprovals, approver])),
-            guardians: vault.guardians.map((guardian) =>
-              guardian.address === approver
-                ? { ...guardian, approvalStatus: "approved" as const }
-                : guardian,
-            ),
-          };
-        },
+        (client, address, onPhase) => client.guardianApprove(vaultId, address, { onPhase }),
+        (vault) => vault,
       ),
-    [execute, wallet.address],
+    [executeSdk],
   );
 
   /** Permissionless `activate_vault`; the contract re-checks every condition. */
   const triggerActivation = useCallback(
     (vaultId: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "activation",
-        (vault) => [buildActivateVaultOp({ vaultId: vault.id })],
+        (client, _address, onPhase) => client.activateVault(vaultId, { onPhase }),
         (vault) => ({ ...vault, status: "triggered", activatedAt: new Date().toISOString() }),
       ),
-    [execute],
+    [executeSdk],
   );
 
   const claim = useCallback(
     (vaultId: string, beneficiaryAddress: string) =>
-      execute(
+      executeSdk(
         vaultId,
         "claim",
-        (vault) => [buildClaimOp({ vaultId: vault.id, beneficiaryAddress })],
+        (client, _address, onPhase) => client.claim(vaultId, beneficiaryAddress, { onPhase }),
         (vault, hash) => ({
           ...vault,
           claims: (vault.claims ?? []).map((entry) =>
@@ -679,7 +785,66 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           ),
         }),
       ),
-    [execute],
+    [executeSdk],
+  );
+
+  const addBeneficiary = useCallback(
+    (vaultId: string, beneficiaryAddress: string, allocationBps: number, label?: string) =>
+      executeSdk(
+        vaultId,
+        "beneficiary-update",
+        (client, _address, onPhase) =>
+          client.addBeneficiary(vaultId, beneficiaryAddress, allocationBps, { onPhase }),
+        (vault) => ({
+          ...vault,
+          beneficiaries: [
+            ...vault.beneficiaries,
+            {
+              id: `b_${beneficiaryAddress.slice(0, 10)}`,
+              address: beneficiaryAddress,
+              allocationBps,
+              label: label?.trim() || undefined,
+            },
+          ],
+        }),
+      ),
+    [executeSdk],
+  );
+
+  const updateBeneficiary = useCallback(
+    (vaultId: string, beneficiaryAddress: string, allocationBps: number) =>
+      executeSdk(
+        vaultId,
+        "beneficiary-update",
+        (client, _address, onPhase) =>
+          client.updateBeneficiary(vaultId, beneficiaryAddress, allocationBps, { onPhase }),
+        (vault) => ({
+          ...vault,
+          beneficiaries: vault.beneficiaries.map((beneficiary) =>
+            beneficiary.address === beneficiaryAddress
+              ? { ...beneficiary, allocationBps }
+              : beneficiary,
+          ),
+        }),
+      ),
+    [executeSdk],
+  );
+
+  const removeBeneficiary = useCallback(
+    (vaultId: string, beneficiaryAddress: string) =>
+      executeSdk(
+        vaultId,
+        "beneficiary-update",
+        (client, _address, onPhase) =>
+          client.removeBeneficiary(vaultId, beneficiaryAddress, { onPhase }),
+        (vault) => ({
+          ...vault,
+          beneficiaries: vault.beneficiaries.filter(
+            (beneficiary) => beneficiary.address !== beneficiaryAddress,
+          ),
+        }),
+      ),
+    [executeSdk],
   );
 
   const value = useMemo<VaultContextValue>(
@@ -694,6 +859,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       transaction,
       refresh,
       getVault,
+      fetchVault,
       saveDraft,
       saveVault,
       removeVault,
@@ -705,6 +871,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       approveActivation,
       triggerActivation,
       claim,
+      withdraw,
+      addBeneficiary,
+      updateBeneficiary,
+      removeBeneficiary,
     }),
     [
       vaults,
@@ -716,6 +886,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       transaction,
       refresh,
       getVault,
+      fetchVault,
       saveDraft,
       saveVault,
       removeVault,
@@ -726,6 +897,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       approveActivation,
       triggerActivation,
       claim,
+      withdraw,
+      addBeneficiary,
+      updateBeneficiary,
+      removeBeneficiary,
     ],
   );
 
@@ -751,11 +926,44 @@ export function useVault(): VaultContextValue {
  * Returns `null` while loading or when the id is unknown.
  */
 export function useVaultById(id: string | undefined) {
-  const { getVault, loading } = useVaultContext();
+  const { getVault, fetchVault, loading } = useVaultContext();
   const vault = id ? getVault(id) : undefined;
+  const [resolving, setResolving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id || vault) {
+      setResolving(false);
+      return;
+    }
+    let cancelled = false;
+    setResolving(true);
+    setLoadError(null);
+    fetchVault(id)
+      .catch((error) => {
+        if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : "The vault could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setResolving(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchVault, id, vault]);
 
   return useMemo(() => {
-    if (!vault) return { vault: null, state: null, loading, notFound: !loading && !!id };
-    return { vault, state: deriveVaultState(vault), loading, notFound: false };
-  }, [id, loading, vault]);
+    const busy = loading || resolving;
+    if (!vault) {
+      return {
+        vault: null,
+        state: null,
+        loading: busy,
+        error: loadError,
+        notFound: !busy && !!id && !loadError,
+      };
+    }
+    return { vault, state: deriveVaultState(vault), loading: busy, error: null, notFound: false };
+  }, [id, loadError, loading, resolving, vault]);
 }

@@ -311,6 +311,7 @@ describe("stepForField", () => {
     expect(stepForField("asset.amount")).toBe("asset");
     expect(stepForField("amount")).toBe("asset");
     expect(stepForField("beneficiaries.0.address")).toBe("beneficiaries");
+    expect(stepForField("beneficiaries.0.allocationBps")).toBe("distribution");
     expect(stepForField("beneficiaries.total")).toBe("distribution");
     expect(stepForField("guardians.0.address")).toBe("guardians");
     expect(stepForField("activation.gracePeriodDays")).toBe("activation");
