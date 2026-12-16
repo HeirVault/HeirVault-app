@@ -30,6 +30,9 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Dependency Audit
+        run: npm audit --audit-level=high
+
       - name: Type-check
         run: npm run typecheck
 
