@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -23,9 +24,13 @@ export const viewport: Viewport = {
   themeColor: "#2347d1",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Nonce-based CSP requires request-time rendering so Next.js can attach the
+  // per-request nonce to its inline and bootstrap scripts.
+  await connection();
+
   return (
     <html lang="en">
       <body className="min-h-screen bg-canvas antialiased">
