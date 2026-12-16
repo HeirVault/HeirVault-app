@@ -2,34 +2,39 @@
 
 ## Environment
 
-- Date: 2026-12-15
+- Date: 2026-12-16
 - Working repository: `HeirVault-app` only (contracts/SDK repositories untouched)
 - Local runtime: Node.js `v24.22.2`, npm, Linux x64
-- CI runtime target: Node.js from `.nvmrc` (`20`), `engines.node >=20`
+- CI runtime target: Node.js from `.nvmrc` (`22`), `engines.node >=22.12.0`
+- Framework/tooling: Next.js `16.5.2` (Turbopack), React `19.3.1`, TypeScript strict, ESLint 9, Vitest `5.1.2`, Playwright `1.66`
 - Network target for browser E2E: Stellar Testnet (`Test SDF Network ; September 2015`), verified contract `CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS`
 
-## Static and build checks
+## Static, build and dependency checks
 
 | Check | Command | Result |
 |---|---|---|
 | TypeScript strict typecheck | `npm run typecheck` (`tsc --noEmit`) | Passed, 0 errors |
 | ESLint | `npm run lint` (`eslint .`) | Passed, 0 errors/warnings |
-| Production build | `npm run build` (Next.js 15.5.31) | Passed; 14/14 static pages generated; route sizes below |
-| Dependency tree install compatibility | `npm ci --dry-run --ignore-scripts` | Passed (`up to date in 1s`) |
+| Production build | `npm run build` (Next.js 16.5.2 Turbopack) | Passed; 16 routes, all dynamic (`ƒ`) for per-request CSP nonce rendering; proxy middleware active |
+| Dependency audit (high gate) | `npm audit --audit-level=high` | Passed: 0 vulnerabilities |
+| Production dependency audit | `npm audit --omit=dev` | Passed: 0 vulnerabilities |
+| Lockfile/install compatibility | `npm ci --dry-run --ignore-scripts` | Passed (`up to date in 1s`) |
 
-The build emits non-fatal webpack warnings from `sodium-native`/`require-addon` inside `@stellar/stellar-sdk` about dynamic `require` usage (import traced through `heirvault-sdk` → `useVault`). These do not fail compilation or runtime and come from the transitive SDK dependency.
+The Next.js 16 build completed cleanly with no non-fatal warnings reported. It compiled in 3.2 s, type-checked in 6.2 s and generated 14/14 page-generation outputs in 250 ms.
 
 ## Unit and component tests
 
-Command: `npm test` (`vitest run`, Vitest 3.2.7, jsdom + React Testing Library).
+Command: `npm test` (`vitest run`, Vitest 5.1.2, jsdom + React Testing Library).
 
-Result: **18 test files passed; 197 tests passed, 3 skipped, 200 total** in ~22.5 s.
+Result: **23 test files passed; 216 tests passed, 3 skipped, 219 total** in ~22 s.
 
 | Test file | Tests |
 |---|---|
+| `src/app/api/client-errors/route.test.ts` | 3 passed |
 | `src/components/beneficiaries/BeneficiaryManager.test.tsx` | 3 passed |
 | `src/components/vault/WithdrawPanel.test.tsx` | 3 passed |
 | `src/components/vault/DepositForm.test.tsx` | 2 passed |
+| `src/components/vault/PendingSetupPanel.test.tsx` | 2 passed |
 | `src/components/claims/ClaimPanel.test.tsx` | 2 passed |
 | `src/components/vault/CheckInPanel.test.tsx` | 2 passed |
 | `src/components/dashboard/DashboardStats.test.tsx` | 1 passed |
@@ -38,27 +43,29 @@ Result: **18 test files passed; 197 tests passed, 3 skipped, 200 total** in ~22.
 | `src/hooks/useCountdown.test.tsx` | 6 passed |
 | `src/lib/vault/strkey.test.ts` | 16 passed |
 | `src/lib/vault/validation.test.ts` | 36 passed |
+| `src/lib/vault/calculations.test.ts` | 37 passed |
+| `src/lib/vault/deployment.test.ts` | 6 passed |
 | `src/lib/stellar/contract-decode.test.ts` | 28 passed |
 | `src/lib/stellar/explorer.test.ts` | 9 passed |
-| `src/lib/vault/calculations.test.ts` | 37 passed |
 | `src/lib/stellar/network.test.ts` | 9 passed |
 | `src/lib/stellar/testnet-e2e.test.ts` | 3 tests, 1 skipped (opt-in `HEIRVAULT_E2E=1` live read) |
+| `src/lib/security/csp.test.ts` | 4 passed |
+| `src/lib/monitoring.test.ts` | 4 passed |
 | `src/hooks/vaultCache.test.ts` | 3 passed |
 | `src/lib/cn.test.ts` | 3 passed |
 
-Skipped tests are explicitly opt-in network/live-RPC checks and are documented in the source. `DepositForm.test.tsx` prints one non-failing React `act(...)` stderr warning during test cleanup; assertions pass.
+Skipped tests are explicitly opt-in network/live-RPC checks and are documented in the source. No React `act(...)` stderr warnings were emitted in this run.
 
 ## Real-browser Testnet E2E
 
-Command: `npm run test:e2e` (Playwright 1.66, Chromium, production build served locally). The suite funds six ephemeral independent actors via Friendbot and drives the real app and contract on Stellar Testnet through a protocol-level Freighter shim.
+Command: `npm run test:e2e` (Playwright 1.66, Chromium, production build served locally with documented Testnet env under strict CSP). The suite funds six ephemeral independent actors via Friendbot and drives the real app and contract on Stellar Testnet through a protocol-level Freighter shim.
 
-Command: `npm run test:e2e` (Playwright 1.66, Chromium, production build served locally with documented Testnet env). The suite funds six ephemeral independent actors via Friendbot and drives the real app and contract on Stellar Testnet through a protocol-level Freighter shim.
+Result: **2/2 tests passed in 2.4 minutes** (143200.756 ms total; expected 2, unexpected 0, flaky 0), started `2026-12-16T00:26:49.444Z`.
 
-Result: **2/2 tests passed in 3.2 minutes** (192310.302 ms total; expected 2, unexpected 0, flaky 0).
-
-- Test 1: `full 9-step vault lifecycle on Stellar Testnet with independent owner, guardian, keeper and beneficiary actors` — passed (2.2 m). Created on-chain vault **#13**; 14 real Testnet transactions signed and confirmed; final on-chain status `Completed`, vault balance `0 XLM`, total claimed `25 XLM`.
+- Test 1: `full 9-step vault lifecycle on Stellar Testnet with independent owner, guardian, keeper and beneficiary actors` — passed (121.0 s). Created on-chain vault **#16**; 14 real Testnet transactions signed and confirmed; final on-chain status `Completed`, vault balance `0 XLM`, total claimed `25 XLM`.
 - Test 2: `wrong-network wallet is warned and blocked from signing` — passed (9.6 s). Wrong-network banner shown persistently and write preflight blocked the check-in transaction (`Transaction failed`), with no signature submission.
-- Evidence files: `docs/frontend-e2e-evidence.json` and `docs/frontend-playwright-results.json` (recorded `2026-12-15T23:32:32.083Z`).
+- Evidence files: `docs/frontend-e2e-evidence.json` and `docs/frontend-playwright-results.json` (evidence recorded `2026-12-16T00:29:12.272Z`).
+- Verified roles: owner `GB7V5…SHGS`, heir A `GBVYQU…O2CRB`, heir B `GBTEHE…IH27`, guardian 1 `GCWBTW…E5UWE`, guardian 2 `GDEDVT…ZJAM`, keeper `GDQKOQ…6GP` (full addresses in evidence JSON).
 
 ### Evidence checks (14/14 passed)
 
@@ -81,9 +88,7 @@ Result: **2/2 tests passed in 3.2 minutes** (192310.302 ms total; expected 2, un
 
 ### Negative scenarios recorded (5)
 
-- **wizard rejects unallocated shares:** expected `Allocations must total exactly 100%`; observed `Total must equal 100%
-
-Allocations currently total 70% of 100%. The vault cannot be created until the shares sum to exactly 100%.`.
+- **wizard rejects unallocated shares:** expected `Allocations must total exactly 100%`; observed `Total must equal 100% — Allocations currently total 70% of 100%. The vault cannot be created until the shares sum to exactly 100%.`
 - **wallet signature rejection surfaces honestly:** expected `Signature rejected; no balance change`; observed `UI showed 'Signature rejected' and balance remained 20 XLM`.
 - **activation before guardian threshold is rejected:** expected `Contract rejects with NotEligible (#34)`; observed `Transaction failed`.
 - **beneficiary cannot claim before activation:** expected `Claim disabled, status Not yet eligible`; observed `Claim assets button disabled and status badge Not yet eligible`.
@@ -93,20 +98,20 @@ Allocations currently total 70% of 100%. The vault cannot be created until the s
 
 | # | Role | Method | Transaction hash |
 |---|---|---|---|
-| 1 | `owner` | `create_vault` | `55c572c69bd665cdf0c5279d15f7af0c939270d3796977779a8101ae7c386c06` |
-| 2 | `owner` | `add_beneficiary` | `37122de84fc92af2b82685519abc740685750a85950c6d5fac1a48105503b2d2` |
-| 3 | `owner` | `add_beneficiary` | `5bdd6753999b04c1f8afdaf2b4c8534a8ff70ac7d95582c9450c567635428806` |
-| 4 | `owner` | `add_guardian` | `bf2e79e13402b81c77b4f98a99a53057f36b8b00c58fadcdfcc8fc0ae438b97b` |
-| 5 | `owner` | `add_guardian` | `fd97ca2616ee19688e8a22f3ba3af34ec0960fb2b7cd3998b266f872d6dcbd2e` |
-| 6 | `owner` | `set_guardian_threshold` | `dc0739bc8c0e8ff2f105e7ebb00c26643e89197ecdf142e12f73c08cadcd57ac` |
-| 7 | `owner` | `deposit` | `968c4b77b9a933cbce8deb866fe781c6771dc6a81931aa7e346487ee16267b72` |
-| 8 | `owner` | `deposit` | `e98ac1b9438390a786ea6c9482e54a176112a5278a32015b92ab7691a27dfeff` |
-| 9 | `owner` | `check_in` | `6a7cbdbc7fe3db66591314a8034c89f63a1bdacb9dd49101ef9bcc16b06b3654` |
-| 10 | `guardian_1` | `guardian_approve` | `b921c3e5a12f89e9677995b3c85a033c739a8b60987e0e688c929e3f8445c9f1` |
-| 11 | `guardian_2` | `guardian_approve` | `c51941a4abb2b19f63bbc50de9da29f7223127d9b0c31df56c9bddcd8248ea9b` |
-| 12 | `keeper` | `activate_vault` | `29eb6df19aaf201f6411a767068600d50fd75969ae57acc389a9a94117c2670f` |
-| 13 | `heir_a` | `claim` | `002d3e81bc87d5be670fa6c8090e843bd59f65abf7f815dc71c3bcb1f4dcf1eb` |
-| 14 | `heir_b` | `claim` | `6fae14d540f73f5a0ad18ab58cb8b402d0df5d946d0efd57e69024dc458bae61` |
+| 1 | `owner` | `create_vault` | `022c50297c04e02dbeb78c65c33be2f23cb5cb702bf19b289bdce4310fe2f131` |
+| 2 | `owner` | `add_beneficiary` | `8071ea5a6fc1df0a72fa4588d4810f0169d05074f02aeda27e82cdb16beb553c` |
+| 3 | `owner` | `add_beneficiary` | `87e54d74e07e6a3596a5ed0516c453a11647b4c4094bb6aa52e6595cd473726b` |
+| 4 | `owner` | `add_guardian` | `b1005a0cb3a88756b4b10e40f10d8c3782a2cd160100846d45f14846caf556a3` |
+| 5 | `owner` | `add_guardian` | `21d2dadc0422ed2ab9d5221b906f4ba902b6dc125d2295447cf47f61df9b1dc9` |
+| 6 | `owner` | `set_guardian_threshold` | `5772b30f55f7dc9bb1a5439e0a6df47ae6493d6e28e73e5b24011f2cf2366b27` |
+| 7 | `owner` | `deposit` | `5ae72f4a27dd22b1cf2a38ae920d61b10eaec3fc737700224d1749a0e9ce4a8d` |
+| 8 | `owner` | `deposit` | `92ff3e71374893f600ec330e2afce58c36c7ce3c865b67198caf4f6472a154bd` |
+| 9 | `owner` | `check_in` | `bfe3b4f77f8cb4f7e325a1af50c51941b1d8e1fd556632b371be426cb706bc89` |
+| 10 | `guardian_1` | `guardian_approve` | `b722d3520471a012ff53b5dc36c87476dccba4b6a83b0065dc78d17961a9b494` |
+| 11 | `guardian_2` | `guardian_approve` | `1728c24c8e04459ceaa962803e4e6980303fe3253878611e2ecac65730b62bcc` |
+| 12 | `keeper` | `activate_vault` | `a01460c8ec3a31f93bf40b3211592096562a7facf7a6e9d15676af4ad21ee4a0` |
+| 13 | `heir_a` | `claim` | `c99aeb1bc42da97ee2cf4928444b0c5e147e35c71d3a9ba3f57efad5cbccec14` |
+| 14 | `heir_b` | `claim` | `5cbd7c84febb859c5877bccffb4b1187e65c24e48002bc8f0df8184dd5a896d7` |
 
 ### Final balances (base units, 7 decimals)
 
@@ -114,55 +119,75 @@ Allocations currently total 70% of 100%. The vault cannot be created until the s
 - Heir B: before `100000000000`, after `100074990349`, delta `74990349`, claimed `75000000`
 - Net deltas are claim entitlement minus each beneficiary's Stellar network fee.
 
-## Responsive, keyboard and runtime checks
+## Responsive, accessibility and runtime checks
 
-After the production build, a Chromium Playwright check loaded 9 public/entry routes (`/`, `/how-it-works`, `/security`, `/faq`, `/docs`, `/privacy`, `/terms`, `/verify`, `/dashboard`) at 3 viewports — mobile 375×812, tablet 768×1024, desktop 1440×900 — for **27 page/viewport checks**.
+After the production build, a Chromium Playwright smoke check loaded **12 routes** (`/`, `/how-it-works`, `/security`, `/faq`, `/docs`, `/privacy`, `/terms`, `/verify`, `/dashboard`, `/verify/13`, `/vault/16`, `/inherit/16`) at 3 viewports — mobile 375×812, tablet 768×1024, desktop 1440×900 — for **36 page/viewport checks**.
 
-Initial run found two real layout defects: a long unbroken contract id overflowed mobile `StatusBanners`, and the desktop nav appeared at 768 px causing 24 px overflow. Fixed by wrapping contract/RPC ids (`break-all`) and moving the desktop nav breakpoint to `lg` with the scrollable mobile nav below `lg`.
+The initial run of the expanded dynamic-route check found mobile horizontal overflow of 261 px on `/vault/16` and `/inherit/16` caused by responsive grids defaulting to an `auto` track whose min-content was widened by the beneficiary table. Fixed by adding explicit `grid-cols-1` (`minmax(0, 1fr)`) base tracks across the app's responsive grids.
 
 Final run results:
 
-- Horizontal overflow greater than 1 px: **0/27**
-- Uncaught browser page errors: **0**
-- Exactly one `<h1>` and one `<main>` per page: **27/27**
-- `lang="en"` present: **27/27**
+- Horizontal overflow greater than 1 px: **0/36**
+- Uncaught browser page errors and console errors: **0**
+- Exactly one `<h1>` and one `<main>` per page: **36/36**
+- `lang="en"` present: **36/36**
 - Buttons without accessible text/name: **0**; form fields without labels: **0**
-- Skip link present on every page and focused by the first `Tab` press: **27/27**
-- Local production navigation timing: average `load` 189–202 ms per viewport (max 307 ms); average `load`→`networkidle` 782 ms (max 926 ms). First `/` visit transferred 18 JS chunks (~420 KB) on localhost; these are local measurements, not field/lab Lighthouse scores.
+- Skip link present on every page and focused by the first `Tab` press: **36/36**
 
-## Performance and build footprint
+Additional local production runtime checks:
 
-Next.js build route output (configured Testnet build):
+- CSP response header includes a per-request nonce with `script-src 'self' 'nonce-…' 'strict-dynamic'`, no `'unsafe-eval'`, and Testnet RPC/Horizon in `connect-src`; rendered script tags carry the matching nonce.
+- Security headers present: HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP, CORP, `X-Permitted-Cross-Domain-Policies`.
+- `POST /api/client-errors` same-origin returned 204 and logged a sanitized entry (`Boom [redacted-key] tx [redacted-hash]`); cross-origin returned 403.
 
-| Route | Route size | First Load JS |
-|---|---|---|
-| `/` | 1 kB | 373 kB |
-| `/beneficiaries` | 3.85 kB | 385 kB |
-| `/dashboard` | 7.73 kB | 380 kB |
-| `/docs`, `/faq`, `/how-it-works`, `/security` | 172 B each | 106 kB |
-| `/privacy`, `/terms` | 134 B each | 103 kB |
-| `/inherit/[id]` | 6.48 kB | 383 kB |
-| `/vault/[id]` | 10.4 kB | 387 kB |
-| `/vault/new` | 9.93 kB | 391 kB |
-| `/verify` | 4.41 kB | 376 kB |
-| `/verify/[id]` | 5.96 kB | 378 kB |
-| `/_not-found` | 134 B | 103 kB |
-| shared JS | — | 103 kB |
+## Build route output
 
-`next build` reports 19.9 s compile and 14/14 static pages generated. The Stellar/Soroban SDK is the dominant client bundle contributor; public content pages stay at ~106 kB first-load JS. No images/fonts are loaded from third-party hosts.
+Next.js 16.5.2 build output:
 
+| Route | Rendering |
+|---|---|
+| `/` | Dynamic (`ƒ`) |
+| `/_not-found` | Dynamic (`ƒ`) |
+| `/api/client-errors` | Dynamic (`ƒ`) |
+| `/beneficiaries` | Dynamic (`ƒ`) |
+| `/dashboard` | Dynamic (`ƒ`) |
+| `/docs` | Dynamic (`ƒ`) |
+| `/faq` | Dynamic (`ƒ`) |
+| `/how-it-works` | Dynamic (`ƒ`) |
+| `/inherit/[id]` | Dynamic (`ƒ`) |
+| `/privacy` | Dynamic (`ƒ`) |
+| `/security` | Dynamic (`ƒ`) |
+| `/terms` | Dynamic (`ƒ`) |
+| `/vault/[id]` | Dynamic (`ƒ`) |
+| `/vault/new` | Dynamic (`ƒ`) |
+| `/verify` | Dynamic (`ƒ`) |
+| `/verify/[id]` | Dynamic (`ƒ`) |
+| Proxy (Middleware) | Active |
+
+All pages are dynamically rendered so Next.js can attach the per-request CSP nonce to bootstrap scripts. No route-size figures are printed by the Next.js 16 build output.
+
+## Live production verification
+
+After pushing commits `e59cce7..935223b`, Vercel Git integration deployed a fresh production build at `https://heir-vault-app.vercel.app` (verified 2026-12-16):
+
+- HTTP 200 with per-request nonce CSP and HSTS/security headers; `Server: Vercel`.
+- `/`, `/verify/16`, `/vault/16` and `/inherit/16` all returned 200; browser checks reported zero page/console errors, vault #16 rendered `Completed` on verify/vault/inherit pages, and mobile (375 px) overflow was 0 on all checked routes.
+- Live `POST /api/client-errors` returned 204 for same-origin and 403 for cross-origin.
 
 ## Failed scenarios and fixes during verification
 
-Issues discovered by running the real Testnet browser suite and fixed at the root cause:
+Issues discovered by running verification/E2E and fixed at the root cause:
 
-1. **Non-owner vault load failed with "Vault not found".** `get_claims`/`get_beneficiaries`/`get_guardians` return Soroban page objects `{items, meta}`, while decoders expected bare arrays; `ContractReadError` also dropped contract error codes. Added page unwrapping, preserved error code `2` (`VaultNotFound`) for repository not-found mapping, and made `useVaultById.notFound` require absence of a load error. Covered by `contract-decode.test.ts`.
-2. **Guardian threshold approval appeared to activate the vault prematurely.** `deriveVaultState` promoted status to Triggered using computed conditions before the separate permissionless `activate_vault` transaction. Fixed so on-chain status stays Active/Grace until `activatedAt`/Triggered; added explicit "Activation conditions are met" notice and updated tests/E2E expectations. Claims remain unavailable until actual activation.
-3. **Beneficiary claim dialog closed immediately on a fresh shared `/inherit/[id]` page.** A concurrent owner-scoped `get_vaults_by_owner` refresh returned `[]` and replaced the vault fetched by id, unmounting `ClaimPanel`. Added `mergeFetchedVaults` (`src/hooks/vaultCache.ts`) preserving explicitly fetched vaults across list refreshes, with unit tests.
-4. **Stale local-clone excludes and Playwright artifacts** were cleaned from `tsconfig.json`/`eslint.config.mjs` and added to `.gitignore`; see `FRONTEND_REPOSITORY_CLEANUP_REPORT.md`.
+1. **Strict CSP blocked SDK `new Function` helper** used for optional Freighter dynamic import, breaking hydration. Added `tools/heirvault-sdk-csp-loader.cjs` and Turbopack/webpack rules to rewrite only that helper to native dynamic import; no SDK edit and no `'unsafe-eval'`.
+2. **Static rendering omitted per-request CSP nonces.** Root layout now awaits `connection()` so all pages render dynamically with nonce-tagged scripts.
+3. **Guardian approval dialog detached during vault detail load.** `useVault` repository refresh cleared explicitly fetched shared vaults when wallet state changed; removed the reset so `mergeFetchedVaults` retains guardian/beneficiary shared vaults.
+4. **DepositForm React `act(...)` warning for non-owner.** Balance RPC lookup was scheduled for non-owners; now gated to the vault owner, eliminating the async state warning.
+5. **Mobile overflow on `/vault/16` and `/inherit/16`.** Responsive grids without explicit base columns expanded to table min-content; added `grid-cols-1` across responsive grids and re-ran 36/36 checks clean.
+6. **Permissions-Policy console warning** for obsolete `interest-cohort`; removed from `next.config.ts`.
+7. Earlier fixes retained: page-object decoding, activation status honesty, shared-vault merge, stale config cleanup.
 
 ## Known warnings / residual test gaps
 
-- Local machine used Node 24; CI pins Node 20 via `.nvmrc`/`setup-node`. Application code targets Node `>=20`.
+- Local machine used Node 24; CI pins Node 22 via `.nvmrc`/`setup-node`. Application code targets Node `>=22.12.0`.
 - E2E covers the end-to-end Testnet lifecycle and wrong-network blocking; it is network-dependent and run manually in CI via `workflow_dispatch`.
-- No automated axe/Lighthouse audit is included; accessibility checks rely on semantic markup, keyboard/focus management in components and the automated responsive/accessibility smoke checks recorded below.
+- No automated axe/Lighthouse audit or cross-browser (Firefox/Safari) matrix is included; accessibility/responsive evidence is semantic markup, keyboard/focus handling in components and the 36-check Chromium smoke suite.

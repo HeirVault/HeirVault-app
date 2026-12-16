@@ -39,6 +39,13 @@ Commands run against the transformed tree for verification are recorded in [FRON
 ## Remaining baseline limitations carried forward
 
 - Guardian discovery has no on-chain reverse index; it uses a shared vault link.
-- Partial deployment is surfaced honestly with the created vault id, but the wizard does not automatically resume remaining setup steps.
 - Local labels/relationships/history are browser-storage overlay data and are not recovered from chain.
-- Production dependency advisories in transitive SDK dependencies require upstream fixes; see `FRONTEND_SECURITY_REVIEW.md`.
+- Cross-browser, automated accessibility-audit and load/performance suites are follow-up test investments; current evidence is Chromium responsive smoke + Testnet lifecycle E2E.
+
+## Follow-up hardening completed (2026-12-16)
+
+- Partial deployment resume is now implemented idempotently from the wizard and `/vault/[id]` using persisted pending setup and chain-state diffing.
+- Production dependency advisories were cleared by upgrading to Next.js 16.5.2/React 19.3.1/Vitest 5.1.2 and resolving the `toml` override; audit now reports 0 vulnerabilities.
+- Strict per-request nonce CSP and security headers are configured in-app and verified live, with a privacy-safe same-origin client error monitoring route.
+- Mobile overflow from wide tables was fixed by explicit `grid-cols-1` base tracks; 36/36 responsive/accessibility smoke checks pass.
+- Playwright Testnet E2E revalidated on vault #16 (14 confirmed transactions, 14/14 checks) and fresh Vercel production deployment verified live.

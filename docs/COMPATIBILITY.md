@@ -4,17 +4,18 @@
 
 | Component | Supported / verified version |
 |---|---|
-| Node.js | 20+ (`.nvmrc` pins 20; `engines.node` `>=20`) |
+| Node.js | 22.12+ (`.nvmrc` pins `22`; `engines.node` `>=22.12.0`) |
 | Package manager | npm with committed `package-lock.json` |
-| Next.js | `^15.5.27` (App Router, React 19) |
-| React | `19.0.0` |
+| Next.js | `^16.5.2` (App Router, Turbopack build, proxy middleware, React 19) |
+| React | `^19.3.1` |
 | TypeScript | `^5.7.3`, strict mode |
 | Tailwind CSS | `^3.4.17` |
-| `heirvault-sdk` | Vendored `vendor/heirvault-sdk-0.1.0.tgz` (`file:` dependency so Vercel/CI do not need GitHub registry auth) |
-| `@stellar/stellar-sdk` | `^13.1.0` |
+| `heirvault-sdk` | Vendored `vendor/heirvault-sdk-0.1.0.tgz` (`file:` dependency so Vercel/CI do not need GitHub registry auth); CSP build loader applied for optional Freighter import helper |
+| `@stellar/stellar-sdk` | `^13.1.0` (with `overrides.toml = "5.0.1"`) |
 | `@stellar/freighter-api` | `^4.0.0` |
-| Vitest / RTL / jsdom | Vitest `^3.0.4`, RTL `^16.2.0`, jsdom `^26.0.0` |
+| Vitest / RTL / jsdom | Vitest `^5.1.2`, RTL `^16.2.0`, jsdom `^26.0.0` |
 | Playwright | `^1.66.0`, Chromium |
+| Dependency audit | `npm audit --audit-level=high` / `npm audit --omit=dev`: 0 vulnerabilities (2026-12-16) |
 
 ## Contract compatibility
 
@@ -28,7 +29,9 @@
 
 - All configuration is build-time `NEXT_PUBLIC_*`; see `.env.example` and README.
 - `NEXT_PUBLIC_ENABLE_DEV_FIXTURES` defaults to `false`. Local fixture mode is used only when no contract is configured and the flag is explicitly `true`.
+- `NEXT_PUBLIC_ENABLE_ERROR_REPORTING` defaults to `true` in production defaults and can be set to `false` to disable sanitized client error reports to `/api/client-errors`.
 - Contract id and numeric config validation runs through `getContractConfigProblems`; invalid values surface warnings/banners and produce `not-configured` transaction states rather than fake success.
+- All routes render dynamically (`ƒ`) so per-request CSP nonces can be attached; preserve `connection()` in the root layout and the proxy nonce flow when adding routes.
 
 ## Wallet compatibility
 
@@ -38,6 +41,7 @@
 ## Known limitations
 
 - Guardian discovery has no on-chain reverse index; share the `/vault/[id]` link.
-- Deployment is a sequence of signed transactions; a mid-way failure leaves the created vault on-chain and reports its numeric id, but automatic resume of remaining setup steps is not implemented.
+- Partial deployments are resumable while the pending setup marker remains in browser storage; if browser storage is cleared, the created vault still exists on-chain and can be configured manually from `/vault/[id]`.
 - Local labels, descriptions and transaction history are browser-storage overlay data only.
-- Dependency advisories remain in transitive production packages and dev tooling; see `FRONTEND_SECURITY_REVIEW.md`.
+- No cross-browser E2E matrix, automated accessibility audit or load/performance lab suite is included yet.
+- Client error diagnostics are logged to hosting runtime logs through a same-origin route with no third-party monitoring dashboard; configure log drains/alerts if needed.

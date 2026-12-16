@@ -1,6 +1,6 @@
 {
   "suite": "heirvault-app/playwright-e2e",
-  "recorded_at": "2026-12-15T23:32:32.083Z",
+  "recorded_at": "2026-12-16T00:29:12.272Z",
   "network": "testnet",
   "rpc_url": "https://soroban-testnet.stellar.org",
   "contract_id": "CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS",
@@ -9,98 +9,98 @@
   "contract_abi_version": "1.0.0",
   "asset_contract_id": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "roles": {
-    "owner": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG",
-    "heir_a": "GA5IKH5DG3FSXQ3DDBG63LH7CSRUEWAPYU3ZCMSBEMTRGRVDWDIILW4U",
-    "heir_b": "GAAFMVNTJCTLQW6JCN3M4E67RBZDP6AE6NK2BP4MWSLAL4ZTJB75VDBX",
-    "guardian_1": "GA47ZVLO5IW4FK2MDHQCQVQ75RUBVQVY3YCH54UQTT5CGK5Y2YUVIVYA",
-    "guardian_2": "GDWCDJAIE4RVPQC4UYJ67ZIUV6KKIDORTNAL45FTN3BEIOCSPT2LD3FN",
-    "keeper": "GBDDGJEAPAZ4SYP46MDFZIOAFVT6XG727YDNB3G2ITAOWKHB2IT4K4O6"
+    "owner": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS",
+    "heir_a": "GBVYQU66IOX4OMB6E533DUWYTF2DWASE7NPQJHNUD5LQ4UCGTCVO2CRB",
+    "heir_b": "GBTEHEZMYB4DZWBQZEZ3WRC2H6JUPISVHMQA6EL7LEP5WE573Y5BIH27",
+    "guardian_1": "GCWBTWUUV4UQG2APV4MLKV74XZHOVROVPRQNLKCME27BQUS52Q2E5UWE",
+    "guardian_2": "GDEDVTDL6M2MIK26SOVQDTTLMGSMGBIHPD334RSP5MIBTAHG2HXZ3JAM",
+    "keeper": "GDQKOQUZCOVCMD4PIATAR74YQLXBJGW7TMRLITNQSWI7N3NCL6ML36GP"
   },
-  "vault_id": "13",
+  "vault_id": "16",
   "wallet_transactions": [
     {
       "role": "owner",
-      "tx_hash": "55c572c69bd665cdf0c5279d15f7af0c939270d3796977779a8101ae7c386c06",
+      "tx_hash": "022c50297c04e02dbeb78c65c33be2f23cb5cb702bf19b289bdce4310fe2f131",
       "method": "create_vault",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "37122de84fc92af2b82685519abc740685750a85950c6d5fac1a48105503b2d2",
+      "tx_hash": "8071ea5a6fc1df0a72fa4588d4810f0169d05074f02aeda27e82cdb16beb553c",
       "method": "add_beneficiary",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "5bdd6753999b04c1f8afdaf2b4c8534a8ff70ac7d95582c9450c567635428806",
+      "tx_hash": "87e54d74e07e6a3596a5ed0516c453a11647b4c4094bb6aa52e6595cd473726b",
       "method": "add_beneficiary",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "bf2e79e13402b81c77b4f98a99a53057f36b8b00c58fadcdfcc8fc0ae438b97b",
+      "tx_hash": "b1005a0cb3a88756b4b10e40f10d8c3782a2cd160100846d45f14846caf556a3",
       "method": "add_guardian",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "fd97ca2616ee19688e8a22f3ba3af34ec0960fb2b7cd3998b266f872d6dcbd2e",
+      "tx_hash": "21d2dadc0422ed2ab9d5221b906f4ba902b6dc125d2295447cf47f61df9b1dc9",
       "method": "add_guardian",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "dc0739bc8c0e8ff2f105e7ebb00c26643e89197ecdf142e12f73c08cadcd57ac",
+      "tx_hash": "5772b30f55f7dc9bb1a5439e0a6df47ae6493d6e28e73e5b24011f2cf2366b27",
       "method": "set_guardian_threshold",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "968c4b77b9a933cbce8deb866fe781c6771dc6a81931aa7e346487ee16267b72",
+      "tx_hash": "5ae72f4a27dd22b1cf2a38ae920d61b10eaec3fc737700224d1749a0e9ce4a8d",
       "method": "deposit",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "e98ac1b9438390a786ea6c9482e54a176112a5278a32015b92ab7691a27dfeff",
+      "tx_hash": "92ff3e71374893f600ec330e2afce58c36c7ce3c865b67198caf4f6472a154bd",
       "method": "deposit",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "owner",
-      "tx_hash": "6a7cbdbc7fe3db66591314a8034c89f63a1bdacb9dd49101ef9bcc16b06b3654",
+      "tx_hash": "bfe3b4f77f8cb4f7e325a1af50c51941b1d8e1fd556632b371be426cb706bc89",
       "method": "check_in",
-      "role_address": "GANZEBMAIUPSRI4G765R6QCGZHY4CZ5637GJEYYIXUYYR4A4MSWRTDRG"
+      "role_address": "GB7V53RUM7UZI5TY6IODA5KEAQ744KTGEPPR75CRGNFHBBTLD5EGSHGS"
     },
     {
       "role": "guardian_1",
-      "tx_hash": "b921c3e5a12f89e9677995b3c85a033c739a8b60987e0e688c929e3f8445c9f1",
+      "tx_hash": "b722d3520471a012ff53b5dc36c87476dccba4b6a83b0065dc78d17961a9b494",
       "method": "guardian_approve",
-      "role_address": "GA47ZVLO5IW4FK2MDHQCQVQ75RUBVQVY3YCH54UQTT5CGK5Y2YUVIVYA"
+      "role_address": "GCWBTWUUV4UQG2APV4MLKV74XZHOVROVPRQNLKCME27BQUS52Q2E5UWE"
     },
     {
       "role": "guardian_2",
-      "tx_hash": "c51941a4abb2b19f63bbc50de9da29f7223127d9b0c31df56c9bddcd8248ea9b",
+      "tx_hash": "1728c24c8e04459ceaa962803e4e6980303fe3253878611e2ecac65730b62bcc",
       "method": "guardian_approve",
-      "role_address": "GDWCDJAIE4RVPQC4UYJ67ZIUV6KKIDORTNAL45FTN3BEIOCSPT2LD3FN"
+      "role_address": "GDEDVTDL6M2MIK26SOVQDTTLMGSMGBIHPD334RSP5MIBTAHG2HXZ3JAM"
     },
     {
       "role": "keeper",
-      "tx_hash": "29eb6df19aaf201f6411a767068600d50fd75969ae57acc389a9a94117c2670f",
+      "tx_hash": "a01460c8ec3a31f93bf40b3211592096562a7facf7a6e9d15676af4ad21ee4a0",
       "method": "activate_vault",
-      "role_address": "GBDDGJEAPAZ4SYP46MDFZIOAFVT6XG727YDNB3G2ITAOWKHB2IT4K4O6"
+      "role_address": "GDQKOQUZCOVCMD4PIATAR74YQLXBJGW7TMRLITNQSWI7N3NCL6ML36GP"
     },
     {
       "role": "heir_a",
-      "tx_hash": "002d3e81bc87d5be670fa6c8090e843bd59f65abf7f815dc71c3bcb1f4dcf1eb",
+      "tx_hash": "c99aeb1bc42da97ee2cf4928444b0c5e147e35c71d3a9ba3f57efad5cbccec14",
       "method": "claim",
-      "role_address": "GA5IKH5DG3FSXQ3DDBG63LH7CSRUEWAPYU3ZCMSBEMTRGRVDWDIILW4U"
+      "role_address": "GBVYQU66IOX4OMB6E533DUWYTF2DWASE7NPQJHNUD5LQ4UCGTCVO2CRB"
     },
     {
       "role": "heir_b",
-      "tx_hash": "6fae14d540f73f5a0ad18ab58cb8b402d0df5d946d0efd57e69024dc458bae61",
+      "tx_hash": "5cbd7c84febb859c5877bccffb4b1187e65c24e48002bc8f0df8184dd5a896d7",
       "method": "claim",
-      "role_address": "GAAFMVNTJCTLQW6JCN3M4E67RBZDP6AE6NK2BP4MWSLAL4ZTJB75VDBX"
+      "role_address": "GBTEHEZMYB4DZWBQZEZ3WRC2H6JUPISVHMQA6EL7LEP5WE573Y5BIH27"
     }
   ],
   "checks": [

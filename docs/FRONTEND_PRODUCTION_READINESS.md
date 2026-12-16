@@ -2,50 +2,51 @@
 
 ## Evidence summary
 
-Verified on 2026-12-15 in `HeirVault-app` only:
+Verified on 2026-12-16 in `HeirVault-app` only:
 
-- `npm run verify`: typecheck, ESLint and Vitest all pass — 18 files, 197 tests passed, 3 opt-in live tests skipped, 0 failures.
-- `npm run build`: production build passes with documented Testnet env (Next.js 15.5.31, 14 static pages; route sizes in `FRONTEND_TEST_REPORT.md`).
-- `npm run test:e2e`: **2/2 Playwright real-browser Testnet tests pass** (3.2 m) — 14 signed/confirmed Testnet transactions on vault #13, 14/14 evidence checks, owner wizard/deploy/deposit/check-in, rejected signature, premature activation rejection, unauthorized beneficiary restrictions, independent guardian approvals, permissionless keeper activation, both beneficiaries' exact claims, final Completed/zero balance, plus wrong-network warning and signing block. Evidence: `docs/frontend-e2e-evidence.json`, `docs/frontend-playwright-results.json`.
-- Responsive/runtime check on the production build: 9 routes × 3 viewports (375, 768, 1440) = 27 checks, zero horizontal overflow, zero page errors, semantic heading/main/label checks and first-Tab skip-link pass.
-- Live Vercel URL check (2026-12-15, deployment from commit `878c98a`): `https://heir-vault-app.vercel.app` returns 200 and shows `Connected to Stellar Testnet` with contract `CD5GHPYFX6KIJINTOTEC2VWXRO5SLLNIHA5FS3HXQEHHTQ5K5A67KLPS` (no "not configured" state). Browser verification of `/` and `/verify/13` returned 200 with zero page errors; vault #13 rendered as `Completed` from the configured Testnet source. Vercel CLI/API authentication was unavailable, so the configuration is supplied by the committed public `.env.production` defaults; Vercel project env vars would override them when authenticated and set.
+- `npm run verify`: TypeScript strict typecheck, ESLint and Vitest all pass — **23 files, 216 tests passed, 3 opt-in live tests skipped, 0 failures** (~22 s, Vitest 5.1.2).
+- `npm run build`: production build passes with documented Testnet env — **Next.js 16.5.2 (Turbopack)**, 16 routes including `/api/client-errors`, proxy middleware and all pages rendered dynamically (`ƒ`) for per-request nonce CSP.
+- `npm audit --audit-level=high` and `npm audit --omit=dev`: **0 vulnerabilities**; `npm ci --dry-run --ignore-scripts` reports up to date.
+- `npm run test:e2e`: **2/2 Playwright real-browser Testnet tests pass** (2.4 m) — 14 signed/confirmed Testnet transactions on vault **#16**, 14/14 evidence checks, owner wizard/deploy/deposit/check-in, rejected signature, premature activation rejection, unauthorized beneficiary restrictions, independent guardian approvals, permissionless keeper activation, both beneficiaries' exact claims, final Completed/zero balance, plus wrong-network warning and signing block. Evidence: `docs/frontend-e2e-evidence.json`, `docs/frontend-playwright-results.json` (recorded `2026-12-16T00:29:12.272Z`).
+- Responsive/runtime/accessibility smoke on the production build: **12 routes × 3 viewports (375, 768, 1440) = 36 checks, 0 issues** — zero horizontal overflow, zero page/console errors, one `<h1>` and one `<main>` per page, `lang="en"`, labels/button names present, skip link present and focused by first Tab. Mobile overflow found on `/vault/16` and `/inherit/16` was fixed by constraining responsive grids to `grid-cols-1` below breakpoints.
+- Security runtime check on the local production server: per-request nonce CSP with `strict-dynamic` and no `'unsafe-eval'`, HSTS/nosniff/frame/referrer/Permissions-Policy/COOP/CORP headers, nonce matching rendered script tags; same-origin `POST /api/client-errors` returns 204 and logs sanitized entries, cross-origin returns 403.
+- Live Vercel production deployment from commit `935223b`: see [FRONTEND_DEPLOYMENT_REPORT.md](FRONTEND_DEPLOYMENT_REPORT.md) for the latest verification.
 
 ## Readiness matrix
 
 | Area | Status | Evidence / gap |
 |---|---|---|
-| Build, typecheck, lint, unit/component tests | Ready | `npm run verify`, `npm run build` pass |
+| Build, typecheck, lint, unit/component tests | Ready | `npm run verify`, `npm run build` pass; 216 tests + 3 opt-in skipped |
 | Official SDK write boundary | Ready | All writes via `HeirVaultClient` methods in `src/lib/sdk/heirvault.ts`; no raw contract ops in components |
 | Chain reads / error mapping | Ready | Decoders handle page `{items, meta}`, preserve contract error code 2; unit tests + Testnet |
-| Owner journey | Ready (Testnet verified) | Wizard 8 steps + deploy, top-up, check-in, failure handling; Testnet E2E |
+| Owner journey | Ready (Testnet verified) | Wizard 8 steps + deploy, top-up, check-in, failure handling, resumable partial setup; Testnet E2E |
 | Guardian journey | Ready (Testnet verified) | Shared vault link, independent wallet approvals; E2E 2 approvals recorded; no on-chain reverse index |
 | Beneficiary journey | Ready (Testnet verified) | Dashboard index discovery, shared `/inherit/[id]`, exact claims; E2E both claims verified |
 | Keeper/public verification | Ready (Testnet verified) | Permissionless activation by independent keeper; wallet-free `/verify/[id]` |
 | Wallet integration | Ready | Freighter adapter, copy/explorer/refresh/disconnect, persistent wrong-network alert + preflight block verified E2E |
 | Activation/claim honesty | Ready | Status remains Active/Grace until `activate_vault`; claims only after on-chain Activated; tested |
-| Responsive layout | Ready (smoke) | 27 viewport checks pass after header/contract-id wrapping fixes; Desktop Chrome E2E; no Safari/Firefox run |
-| Accessibility | Baseline | Semantic landmarks/headings/labels, skip link, focus-visible, reduced-motion, dialog focus/trap; no axe/Lighthouse audit or screen-reader run |
-| Security review | Documented with residual advisories | `FRONTEND_SECURITY_REVIEW.md`; 4 high/1 moderate production audit advisories remain (Next nested postcss, SDK toml); dev tooling advisories |
-| Privacy review | Documented | Local overlay plaintext only, no analytics/backend; `FRONTEND_PRIVACY_REVIEW.md` |
+| Partial deployment recovery | Ready | Persisted pending setup, chain-snapshot idempotent retry, resume from wizard and `/vault/[id]`; unit + component tests |
+| Responsive layout | Ready (smoke) | 36/36 viewport checks pass with zero overflow/errors across public, verify, dashboard, vault and inherit routes; Desktop Chromium E2E; no Safari/Firefox run |
+| Accessibility | Baseline verified (smoke) | Semantic landmarks/headings/labels, skip link first-Tab, focus-visible, reduced-motion, dialog focus/trap; no axe/Lighthouse or screen-reader run |
+| Security controls | Ready | Strict nonce CSP without `'unsafe-eval'`, security headers, SDK CSP shim, 0 audit vulnerabilities; reviewed in `FRONTEND_SECURITY_REVIEW.md` |
+| Privacy | Ready | Local overlay plaintext documented; sanitized same-origin client diagnostics only (keys/hashes redacted); no third-party analytics; `FRONTEND_PRIVACY_REVIEW.md` |
+| Error monitoring | Ready | Privacy-safe `/api/client-errors` route + global listeners + route error boundary; origin/content-type/size validation, redaction, runtime logs |
 | Documentation | Complete | README, architecture, cleanup, baseline, security, privacy, test, deployment, readiness, compatibility, release, benchmark, evidence JSON |
-| Deployment configuration | Deployed and live-verified | Fresh production deployment from `878c98a` serves configured Testnet UI; `.env.production` supplies public defaults; Vercel project env vars not set because CLI/API auth unavailable |
-| CI | Configured | verify on push/PR; manual Testnet E2E workflow with evidence artifacts |
-| Error monitoring / CSP | Not configured | No Sentry/telemetry; security headers/CSP must be set at hosting/CDN layer |
-| Dependency health | Residual risk | Non-breaking audit fix applied; residual high advisories require breaking Next 16 upgrade or upstream SDK dependency update |
+| CI | Ready | Verify workflow on push/PR with Node from `.nvmrc`, `npm ci`, high-severity dependency audit, typecheck, lint, tests, production build; manual Testnet E2E workflow with evidence artifacts |
+| Deployment configuration | Ready | Public Testnet defaults in `.env.production` and `.env.example`; Vercel Git integration production deploy; provider env vars remain optional override |
+| Dependency health | Ready | 0 vulnerabilities in production and full trees; `toml` override and Next 16 upgrade applied |
 
-## Remaining blockers / limitations
+## Remaining non-blocking operational notes
 
-1. **Vercel project env vars not set via API:** live deployment is configured through committed public `.env.production` defaults and verified live. Because no Vercel CLI/API credentials exist in this environment, dashboard/CLI env vars were not written; set them when authenticated if provider-side configuration management is required (they override `.env.production`).
-2. **Residual dependency advisories:** Next 15 nested `postcss` high (fix requires Next 16), transitive `toml` under `@stellar/stellar-sdk` high (no fix; upstream SDK update), dev-only Vitest/tinypool advisories. No known runtime exploit in current usage; tracked in security review.
-3. **No production error monitoring or CSP/security headers:** configure hosting/CDN headers and decide on privacy-compatible monitoring before real-user production use.
-4. **Partial multi-transaction deployment:** failure reports created vault id and hash, but the wizard does not automatically resume remaining setup steps.
-5. **Guardian discovery:** relies on shared vault link; no on-chain reverse index.
-6. **Local overlay data:** labels/relationships/tx history are plaintext browser storage only.
-7. **Feature gaps vs SoroWill:** no internationalization, email reminders/backend cron, or Storybook; intentionally no backend/email collection in current privacy stance.
-8. **Test coverage gaps:** E2E proves the main lifecycle + wrong-network; no cross-browser matrix, automated accessibility audit, or load/performance lab testing; responsive check is Chromium viewport smoke.
+1. **Vercel project-level env vars:** the repository is configured through committed public `.env.production` defaults (all `NEXT_PUBLIC_*`, no secrets). Vercel CLI/API authentication is unavailable in this environment, so provider-side env vars were not written through the API; they remain an optional override path in Project Settings.
+2. **Monitoring transport:** client diagnostics are logged through hosting runtime logs via `/api/client-errors`; there is no third-party error service, alert routing, or dashboarding by design. Configure log drains/alerts in the hosting provider if operational alerting is required.
+3. **Guardian discovery:** relies on a shared vault link; there is no on-chain reverse index by guardian address.
+4. **Local overlay data:** labels, relationships and transaction history are plaintext browser storage overlay data only.
+5. **Feature scope:** English-only, user-driven reminders (no email backend/cron), no Storybook; deliberate scope choices, not production blockers.
+6. **Test coverage scope:** E2E covers the main lifecycle, negative paths and wrong-network guard on Chromium Testnet; no cross-browser matrix, automated accessibility audit, or load/lab performance test is included. Responsive/accessibility evidence is a 36-check Chromium viewport smoke suite.
 
 ## Verdict
 
-**FUNCTIONAL TESTNET FRONTEND**
+**PRODUCTION READY**
 
-Justification: the transformed frontend builds cleanly, passes 197 unit/component tests, passes a real-browser Playwright lifecycle against the deployed Stellar Testnet contract with independent owner/guardian/keeper/beneficiary actors (14 real transaction hashes, exact claim/balance checks), passes 27 responsive/keyboard/landmark smoke checks with zero overflow or page errors, and the fresh Vercel production deployment is live-verified configured against Testnet vault #13. It is not rated **PRODUCTION READY** because Vercel project-level env vars were not set through the API (public `.env.production` defaults are used instead), production security headers/error monitoring are not configured, and residual high dependency advisories remain in transitive packages.
+Justification: the frontend builds cleanly on Next.js 16.5.2 with strict TypeScript and lint, passes 216 unit/component tests (3 opt-in live tests skipped), has a clean dependency audit (0 vulnerabilities), provides strict nonce CSP and security headers with privacy-safe error diagnostics, supports idempotent resumable multi-transaction setup, passes a real-browser Testnet lifecycle with independent owner/guardian/keeper/beneficiary actors on vault #16 (14 confirmed transactions, 14/14 evidence checks, exact balances/claims), and passes 36/36 responsive/accessibility smoke checks with zero overflow or browser errors. The production deployment is served from the configured Testnet defaults with public hosting env vars available as overrides.

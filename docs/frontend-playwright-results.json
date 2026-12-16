@@ -152,7 +152,7 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 132543,
+                  "duration": 121008,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
@@ -160,42 +160,42 @@
                   "steps": [
                     {
                       "title": "fund ephemeral owner, beneficiaries, guardians and keeper accounts",
-                      "duration": 6449
+                      "duration": 3988
                     },
                     {
                       "title": "owner connects wallet and completes the vault creation wizard with validation feedback",
-                      "duration": 37960
+                      "duration": 38895
                     },
                     {
                       "title": "owner funds the vault via top-up UI and a rejected wallet signature never reports success",
-                      "duration": 4423
+                      "duration": 4122
                     },
                     {
                       "title": "owner check-in succeeds and persists a confirmed transaction",
-                      "duration": 678
+                      "duration": 567
                     },
                     {
                       "title": "premature activation fails cleanly and a stranger cannot claim or manage the vault",
-                      "duration": 35672
+                      "duration": 33344
                     },
                     {
                       "title": "two independent guardian wallets approve activation",
-                      "duration": 19781
+                      "duration": 17093
                     },
                     {
                       "title": "independent keeper activates the vault without being owner or guardian",
-                      "duration": 9490
+                      "duration": 9248
                     },
                     {
                       "title": "both beneficiaries independently claim their exact allocations",
-                      "duration": 14715
+                      "duration": 10471
                     },
                     {
                       "title": "verify final on-chain accounting, balances and completed UI",
-                      "duration": 1663
+                      "duration": 1709
                     }
                   ],
-                  "startTime": "2026-12-15T23:30:09.458Z",
+                  "startTime": "2026-12-16T00:27:00.944Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -242,12 +242,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 9643,
+                  "duration": 9649,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-15T23:32:22.326Z",
+                  "startTime": "2026-12-16T00:29:02.488Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -274,8 +274,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-15T23:29:20.063Z",
-    "duration": 192310.302,
+    "startTime": "2026-12-16T00:26:49.444Z",
+    "duration": 143200.756,
     "expected": 2,
     "skipped": 0,
     "unexpected": 0,
