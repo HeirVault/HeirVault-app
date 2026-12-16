@@ -36,29 +36,45 @@ export function DepositForm({ vault, available }: DepositFormProps) {
   const [amount, setAmount] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [walletBalance, setWalletBalance] = useState<string | null>(null);
+  const [balanceResult, setBalanceResult] = useState<{
+    key: string;
+    balance: string | null;
+  } | null>(null);
   const [tx, setTx] = useState<TransactionState>(IDLE_TRANSACTION);
 
+  const balanceRequestKey =
+    address &&
+    address === vault.owner &&
+    contractConfigured &&
+    isVaultOpenForDeposits(vault)
+      ? `${address}:${vault.id}:${vault.asset.contractId ?? ""}:${vault.asset.decimals}:${tx.phase}`
+      : null;
+
   useEffect(() => {
-    if (!address || !contractConfigured || !isVaultOpenForDeposits(vault)) {
-      setWalletBalance(null);
-      return;
-    }
+    if (!balanceRequestKey || !address) return;
     let cancelled = false;
     createSdkClient({ address })
       .getAssetBalance(address, {
         assetContractId: vault.asset.contractId || undefined,
       })
       .then((raw) => {
-        if (!cancelled) setWalletBalance(fromBaseUnits(raw, vault.asset.decimals));
+        if (!cancelled) {
+          setBalanceResult({
+            key: balanceRequestKey,
+            balance: fromBaseUnits(raw, vault.asset.decimals),
+          });
+        }
       })
       .catch(() => {
-        if (!cancelled) setWalletBalance(null);
+        if (!cancelled) setBalanceResult({ key: balanceRequestKey, balance: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [address, contractConfigured, vault, tx.phase]);
+  }, [address, balanceRequestKey, vault.asset.contractId, vault.asset.decimals]);
+
+  const walletBalance =
+    balanceRequestKey && balanceResult?.key === balanceRequestKey ? balanceResult.balance : null;
 
   const validation = useMemo(
     () => validateAmount(amount, vault.asset.decimals, { field: "amount", available }),

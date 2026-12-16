@@ -94,7 +94,7 @@ const FAQ_PREVIEW = [
 export default function HomePage() {
   return (
     <div className="hv-container space-y-16 py-12 sm:py-16">
-      <section className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+      <section className="grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <NetworkBadge />
@@ -162,7 +162,7 @@ export default function HomePage() {
             waits for ledger confirmation before claiming success.
           </p>
         </div>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {LIFECYCLE.map((stage, index) => (
             <li key={stage.title}>
               <Card className="h-full">
@@ -189,7 +189,7 @@ export default function HomePage() {
             says so instead of pretending.
           </p>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature) => (
             <li key={feature.title}>
               <Card className="h-full">
@@ -212,7 +212,7 @@ export default function HomePage() {
             Each role gets a focused journey backed by wallet-scoped reads and contract-authorized actions.
           </p>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {ROLE_CARDS.map((role) => (
             <li key={role.title}>
               <Card className="h-full">
@@ -226,7 +226,7 @@ export default function HomePage() {
         </ul>
       </section>
 
-      <section aria-labelledby="trust-heading" className="grid gap-6 lg:grid-cols-2">
+      <section aria-labelledby="trust-heading" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
           <h2 id="trust-heading" className="text-2xl font-semibold text-content-strong">
             Security and transparency

@@ -232,7 +232,7 @@ export function BeneficiaryManager({ vault }: { vault: Vault }) {
         }}
       >
         <h3 className="text-sm font-semibold text-content-strong">Add beneficiary</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <InputField
             label="Stellar address"
             placeholder="G…"

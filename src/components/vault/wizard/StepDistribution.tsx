@@ -37,7 +37,7 @@ export function StepDistribution({ draft, beneficiaries }: WizardStepProps) {
         {list.map((beneficiary, index) => (
           <div
             key={beneficiary.id}
-            className="grid items-end gap-4 rounded-xl border border-border p-4 sm:grid-cols-[1fr_auto]"
+            className="grid grid-cols-1 items-end gap-4 rounded-xl border border-border p-4 sm:grid-cols-[1fr_auto]"
           >
             <div>
               <p className="text-sm font-medium text-content-strong">

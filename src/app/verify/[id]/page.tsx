@@ -39,7 +39,7 @@ export default function VerifyVaultPage() {
   if (loading && !vault) {
     return (
       <div className="hv-container space-y-6 py-10" aria-busy="true">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -87,11 +87,11 @@ export default function VerifyVaultPage() {
 
       <StatusBanners className="space-y-3" />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Vault identifiers" />
           <CardBody>
-            <dl className="grid gap-4 sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <dt className="text-xs uppercase tracking-wide text-muted">Vault identifier</dt>
                 <dd className="mt-1 break-all font-mono text-sm text-content-strong">{vault.id}</dd>
@@ -194,7 +194,7 @@ export default function VerifyVaultPage() {
             description="What the contract requires before beneficiaries may claim."
           />
           <CardBody>
-            <dl className="grid gap-4 sm:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <dt className="text-xs uppercase tracking-wide text-muted">Check-in interval</dt>
                 <dd className="mt-1 text-sm text-content-strong">

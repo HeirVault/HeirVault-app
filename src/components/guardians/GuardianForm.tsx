@@ -51,7 +51,7 @@ export function GuardianForm({ onAdd, disabled = false, existingAddresses = [] }
 
   return (
     <form onSubmit={submit} className="space-y-4" aria-label="Add a guardian">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InputField
           label="Guardian address"
           placeholder="G…"

@@ -24,7 +24,7 @@ export default function DocsPage() {
         description="HeirVault-app is a Next.js client for the HeirVault Soroban contract. It consumes the official heirvault-sdk and reads its contract id from environment configuration."
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title="Local development" />
           <CardBody className="space-y-3 text-sm text-content">

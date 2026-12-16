@@ -51,7 +51,7 @@ export default function HowItWorksPage() {
         title="From deposit to inheritance in four contract phases"
         description="HeirVault is a non-custodial set of Soroban contract entrypoints. The interface never moves funds itself; it prepares, simulates, asks your wallet to sign, submits and waits for ledger confirmation."
       />
-      <ol className="grid gap-4 md:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {PHASES.map((phase) => (
           <li key={phase.title}>
             <Card className="h-full">
@@ -68,7 +68,7 @@ export default function HowItWorksPage() {
         <h2 id="roles-heading" className="text-2xl font-semibold text-content-strong">
           Who can do what
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {ROLES.map((item) => (
             <Card key={item.role}>
               <CardHeader title={item.role} />

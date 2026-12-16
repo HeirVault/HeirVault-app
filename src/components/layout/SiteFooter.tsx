@@ -7,7 +7,7 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-border bg-surface">
-      <div className="hv-container grid gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="hv-container grid grid-cols-1 gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2 lg:col-span-1">
           <p className="font-medium text-content-strong">HeirVault</p>
           <p className="mt-2 max-w-xs text-muted">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { StatusBanners } from "@/components/layout/StatusBanners";
@@ -16,6 +17,7 @@ import { deriveVaultState } from "@/lib/vault/calculations";
 import { formatDate } from "@/lib/format";
 
 export default function VerifyIndexPage() {
+  const router = useRouter();
   const { vaults, loading } = useVault();
   const [query, setQuery] = useState("");
   const [notFoundId, setNotFoundId] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export default function VerifyIndexPage() {
     if (!trimmed) return;
     const match = vaults.find((vault) => vault.id === trimmed);
     if (match) {
-      window.location.assign(`/verify/${encodeURIComponent(match.id)}`);
+      router.push(`/verify/${encodeURIComponent(match.id)}`);
       return;
     }
     setNotFoundId(trimmed);
@@ -83,7 +85,7 @@ export default function VerifyIndexPage() {
             description="Once a vault exists in this environment it will be listed here for public verification."
           />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {vaults.map((vault) => {
               const state = deriveVaultState(vault);
               return (

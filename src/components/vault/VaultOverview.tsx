@@ -14,7 +14,7 @@ export function VaultOverview({ vault }: { vault: Vault }) {
     <Card>
       <CardHeader title="Vault overview" description="Identity and custody details." />
       <CardBody className="space-y-4">
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">Vault ID</dt>
             <dd className="mt-1 break-all font-mono text-sm text-content-strong">{vault.id}</dd>

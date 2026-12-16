@@ -40,7 +40,7 @@ export default function SecurityPage() {
         title="Security model and transparency"
         description="HeirVault is self-custodial software. This page describes what the frontend does, what it deliberately cannot do, and where the contract remains authoritative."
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {PRACTICES.map((practice) => (
           <Card key={practice.title}>
             <CardHeader title={practice.title} />

@@ -26,7 +26,7 @@ export function VaultList({
   if (loading) {
     return (
       <div className={className} aria-busy="true" aria-label="Loading vaults">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
             <SkeletonCard key={index} />
           ))}
@@ -54,7 +54,7 @@ export function VaultList({
 
   return (
     <div className={className}>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {vaults.map((vault) => (
           <li key={vault.id} className="flex">
             <div className="flex w-full">

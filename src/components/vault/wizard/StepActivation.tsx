@@ -47,7 +47,7 @@ export function StepActivation({ draft, update, showErrors }: WizardStepProps) {
         required
       />
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <InputField
           label="Check-in interval (days)"
           type="number"

@@ -8,9 +8,32 @@
  * not available during SSR).
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { toCountdown, type Countdown } from "@/lib/vault/calculations";
+
+let clockNow: number | null = null;
+const clockListeners = new Set<() => void>();
+
+function subscribeClock(listener: () => void) {
+  clockListeners.add(listener);
+  return () => {
+    clockListeners.delete(listener);
+  };
+}
+
+function getClockSnapshot() {
+  return clockNow;
+}
+
+function getServerClockSnapshot() {
+  return null;
+}
+
+function publishClockNow(next: number) {
+  clockNow = next;
+  for (const listener of clockListeners) listener();
+}
 
 export interface UseCountdownOptions {
   /** Tick interval in milliseconds. Defaults to 1000. */
@@ -24,7 +47,7 @@ export function useCountdown(
   options: UseCountdownOptions = {},
 ): Countdown | null {
   const { intervalMs = 1000, stopWhenExpired = true } = options;
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  const nowMs = useSyncExternalStore(subscribeClock, getClockSnapshot, getServerClockSnapshot);
 
   const targetMs = useMemo(() => {
     if (!target) return null;
@@ -33,16 +56,15 @@ export function useCountdown(
   }, [target]);
 
   useEffect(() => {
-    if (targetMs === null) {
-      setNowMs(null);
-      return;
-    }
-    setNowMs(Date.now());
-    if (stopWhenExpired && Date.now() >= targetMs) return;
+    if (targetMs === null) return;
+    const now = Date.now();
+    publishClockNow(now);
+    if (stopWhenExpired && now >= targetMs) return;
 
     const timer = window.setInterval(() => {
-      setNowMs(Date.now());
-      if (stopWhenExpired && Date.now() >= targetMs) {
+      const tickNow = Date.now();
+      publishClockNow(tickNow);
+      if (stopWhenExpired && tickNow >= targetMs) {
         window.clearInterval(timer);
       }
     }, intervalMs);

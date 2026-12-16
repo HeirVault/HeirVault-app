@@ -77,7 +77,7 @@ export function DashboardStats({ vaults }: DashboardStatsProps) {
   }, [vaults]);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Stat
         label="Protected assets"
         value={summary.protectedLabel}

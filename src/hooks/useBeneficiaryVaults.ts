@@ -15,28 +15,24 @@ import { useWallet } from "@/hooks/useWallet";
 export function useBeneficiaryVaults() {
   const { address } = useWallet();
   const { fetchVault } = useVault();
-  const [vaultIds, setVaultIds] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    address: string;
+    vaultIds: string[];
+    error: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (!address) {
-      setVaultIds([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (!address) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    const ownerAddress = address;
 
     async function discover() {
       try {
-        const client = createSdkClient({ address: address! });
-        const ids = await client.getAllVaultsByBeneficiary(address!);
+        const client = createSdkClient({ address: ownerAddress });
+        const ids = await client.getAllVaultsByBeneficiary(ownerAddress);
         const normalised = ids.map((id) => String(id));
         if (cancelled) return;
-        setVaultIds(normalised);
+        setResult({ address: ownerAddress, vaultIds: normalised, error: null });
         await Promise.all(
           normalised.map((id) =>
             fetchVault(id).catch(() => null),
@@ -44,14 +40,15 @@ export function useBeneficiaryVaults() {
         );
       } catch (discoverError) {
         if (!cancelled) {
-          setError(
-            discoverError instanceof Error
-              ? discoverError.message
-              : "Beneficiary vaults could not be discovered.",
-          );
+          setResult({
+            address: ownerAddress,
+            vaultIds: [],
+            error:
+              discoverError instanceof Error
+                ? discoverError.message
+                : "Beneficiary vaults could not be discovered.",
+          });
         }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     }
 
@@ -61,5 +58,7 @@ export function useBeneficiaryVaults() {
     };
   }, [address, fetchVault]);
 
-  return { vaultIds, loading, error };
+  const current = address && result?.address === address ? result : null;
+  const loading = !!address && !current;
+  return { vaultIds: current?.vaultIds ?? [], loading, error: current?.error ?? null };
 }
