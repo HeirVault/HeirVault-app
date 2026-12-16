@@ -11,7 +11,7 @@ export default function PrivacyPage() {
         title="Privacy summary"
         description="What HeirVault stores in your browser and what is public on the Stellar network."
       />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title="What we never collect" />
           <CardBody>
@@ -29,7 +29,11 @@ export default function PrivacyPage() {
             <ul className="list-inside list-disc space-y-2 text-sm text-content">
               <li>The last wallet adapter id you connected, so it can be restored</li>
               <li>Local vault labels, drafts and the history of transactions you submitted</li>
-              <li>No personal data is sent to a HeirVault server; none exists for this client</li>
+              <li>
+                Sanitized crash diagnostics sent to this deployment&apos;s same-origin logging endpoint:
+                route path, timestamp, error type/message (with Stellar addresses, contract ids, keys and
+                transaction hashes redacted). No analytics identifiers, wallet data or labels are included.
+              </li>
             </ul>
           </CardBody>
         </Card>

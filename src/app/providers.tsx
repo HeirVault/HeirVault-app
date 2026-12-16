@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { ClientErrorMonitor } from "@/components/layout/ClientErrorMonitor";
 import { VaultProvider } from "@/hooks/useVault";
 import { WalletProvider } from "@/hooks/useWallet";
 
@@ -14,7 +15,10 @@ import { WalletProvider } from "@/hooks/useWallet";
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <WalletProvider>
-      <VaultProvider>{children}</VaultProvider>
+      <VaultProvider>
+        <ClientErrorMonitor />
+        {children}
+      </VaultProvider>
     </WalletProvider>
   );
 }
