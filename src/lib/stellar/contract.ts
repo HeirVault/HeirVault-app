@@ -1346,6 +1346,7 @@ export function toDomainVault(
     // with an empty history and only records transactions this app submitted.
     transactions: local?.transactions ?? [],
     claims,
+    pendingSetup: local?.pendingSetup,
   };
 }
 

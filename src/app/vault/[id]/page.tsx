@@ -10,6 +10,7 @@ import { StatusBanners } from "@/components/layout/StatusBanners";
 import { ActivationConditionsPanel } from "@/components/vault/ActivationConditionsPanel";
 import { CheckInPanel } from "@/components/vault/CheckInPanel";
 import { DepositForm } from "@/components/vault/DepositForm";
+import { PendingSetupPanel } from "@/components/vault/PendingSetupPanel";
 import { TransactionHistoryTable } from "@/components/vault/TransactionHistoryTable";
 import { VaultActionsPanel } from "@/components/vault/VaultActionsPanel";
 import { WithdrawPanel } from "@/components/vault/WithdrawPanel";
@@ -32,7 +33,7 @@ export default function VaultDetailPage() {
   if (loading && !vault) {
     return (
       <div className="hv-container space-y-6 py-10" aria-busy="true">
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
@@ -100,6 +101,8 @@ export default function VaultDetailPage() {
 
       <StatusBanners className="space-y-3" />
 
+      <PendingSetupPanel vault={vault} />
+
       {state.status === "grace" && (
         <Alert tone="warning" title="Grace period running">
           A check-in was missed. If the grace period ends without a check-in, the vault activates and
@@ -113,7 +116,7 @@ export default function VaultDetailPage() {
         </Alert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <VaultOverview vault={vault} />
 
@@ -132,7 +135,7 @@ export default function VaultDetailPage() {
             </CardBody>
           </Card>
 
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <ActivationConditionsPanel
               activation={vault.activation}
               activatedAt={vault.activatedAt}

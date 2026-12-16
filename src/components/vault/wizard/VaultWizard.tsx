@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { WalletGate } from "@/components/wallet/WalletGate";
 import { Alert } from "@/components/ui/Alert";
@@ -52,11 +52,11 @@ export function VaultWizard() {
   const beneficiaries = useBeneficiaries(draft.beneficiaries);
   const beneficiaryList = beneficiaries.beneficiaries;
 
-  useEffect(() => {
-    setDraft((current) =>
-      current.beneficiaries === beneficiaryList ? current : { ...current, beneficiaries: beneficiaryList },
-    );
-  }, [beneficiaryList]);
+  const effectiveDraft = useMemo(
+    () =>
+      draft.beneficiaries === beneficiaryList ? draft : { ...draft, beneficiaries: beneficiaryList },
+    [draft, beneficiaryList],
+  );
 
   const update = useCallback((patch: Partial<VaultDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -65,13 +65,13 @@ export function VaultWizard() {
   const stepValidation: ValidationResult = useMemo(() => {
     const id = WIZARD_STEP_DEFINITIONS[stepIndex].id;
     if (id === "confirm") return { valid: true, issues: [] };
-    return validateStep(id, draft);
-  }, [draft, stepIndex]);
+    return validateStep(id, effectiveDraft);
+  }, [effectiveDraft, stepIndex]);
 
-  const fullValidation = useMemo(() => validateDraft(draft), [draft]);
+  const fullValidation = useMemo(() => validateDraft(effectiveDraft), [effectiveDraft]);
 
   const stepProps: WizardStepProps = {
-    draft,
+    draft: effectiveDraft,
     update,
     beneficiaries,
     showErrors,
@@ -85,17 +85,17 @@ export function VaultWizard() {
     if (!wallet.address) return;
     setSavingDraft(true);
     try {
-      const vault = await saveDraft(draft, wallet.address);
+      const vault = await saveDraft(effectiveDraft, wallet.address);
       setVaultId(vault.id);
       setStepIndex(CONFIRM_STEP);
       setShowErrors(false);
     } finally {
       setSavingDraft(false);
     }
-  }, [draft, saveDraft, wallet.address]);
+  }, [effectiveDraft, saveDraft, wallet.address]);
 
   async function handleNext() {
-    const validation = validateStep(WIZARD_STEP_DEFINITIONS[stepIndex].id, draft);
+    const validation = validateStep(WIZARD_STEP_DEFINITIONS[stepIndex].id, effectiveDraft);
     if (!validation.valid) {
       setShowErrors(true);
       return;
@@ -160,7 +160,7 @@ export function VaultWizard() {
             )}
             {isConfirmStep && (
               <StepConfirm
-                draft={draft}
+                draft={effectiveDraft}
                 vaultId={vaultId}
                 contractConfigured={contractConfigured}
                 networkLabel={contractConfig.network.label}

@@ -37,6 +37,7 @@ export function StepConfirm({
   onDeploy,
 }: StepConfirmProps) {
   const deployed = transaction.phase === "success";
+  const resumeAvailable = !!vaultId && /^\d+$/.test(vaultId) && !deployed;
 
   return (
     <div className="space-y-5">
@@ -86,6 +87,13 @@ export function StepConfirm({
 
       <TxStatus state={transaction} />
 
+      {resumeAvailable && (
+        <Alert tone="warning" title={`Vault ${vaultId} exists on-chain — setup incomplete`}>
+          The create transaction was confirmed, but a later setup step did not finish. Resume setup to
+          re-check confirmed on-chain state and submit only the remaining steps.
+        </Alert>
+      )}
+
       {deployed ? (
         <Alert
           tone="success"
@@ -112,7 +120,7 @@ export function StepConfirm({
             }
             loadingLabel="Submitting…"
           >
-            Sign & deploy vault
+            {resumeAvailable ? "Resume setup" : "Sign & deploy vault"}
           </Button>
           {deployDisabledReason && <p className="text-xs text-muted">{deployDisabledReason}</p>}
         </div>

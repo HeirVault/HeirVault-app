@@ -196,6 +196,27 @@ export interface VaultTransaction {
   explorerUrl?: string;
 }
 
+export interface PendingSetupBeneficiary {
+  address: string;
+  allocationBps: number;
+}
+
+/**
+ * Desired post-creation setup persisted with a deployed vault until every
+ * requested step has been confirmed on-chain.
+ */
+export interface PendingSetup {
+  /** Confirmed `create_vault` transaction hash. */
+  createTxHash: string;
+  startedAt: string;
+  assetContractId: string;
+  assetDecimals: number;
+  depositAmount: string;
+  beneficiaries: PendingSetupBeneficiary[];
+  guardians: string[];
+  guardianThreshold: number;
+}
+
 export interface Vault {
   /** Application-level id. Stable across deployments of the same vault. */
   id: string;
@@ -221,6 +242,8 @@ export interface Vault {
   transactions: VaultTransaction[];
   /** Per-beneficiary claim records reported by the contract. */
   claims?: BeneficiaryClaim[];
+  /** Remaining on-chain configuration after a partially completed deployment. */
+  pendingSetup?: PendingSetup;
 }
 
 /** The data collected by the multi-step creation wizard, before deployment. */

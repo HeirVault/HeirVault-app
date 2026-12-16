@@ -22,7 +22,6 @@
 
 import {
   createContext,
-  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -61,11 +60,25 @@ import {
 } from "@/lib/stellar/transactions";
 import { deriveVaultState, fromBaseUnits, toBaseUnits } from "@/lib/vault/calculations";
 import {
+  createPendingSetup,
+  EMPTY_CHAIN_SETUP,
+  remainingSetupSteps,
+  snapshotFromVault,
+  type ChainSetupSnapshot,
+  type PendingSetupStep,
+} from "@/lib/vault/deployment";
+import {
   createDefaultRepository,
   createVaultFromDraft,
   type VaultDataSource,
 } from "@/lib/vault/repository";
-import type { Vault, VaultDraft, VaultTransaction, VaultTransactionType } from "@/lib/vault/types";
+import type {
+  PendingSetup,
+  Vault,
+  VaultDraft,
+  VaultTransaction,
+  VaultTransactionType,
+} from "@/lib/vault/types";
 
 export interface VaultContextValue {
   vaults: Vault[];
@@ -216,8 +229,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const signWithWallet = wallet.sign;
   const [vaults, setVaults] = useState<Vault[]>([]);
   const fetchedIdsRef = useRef<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const loadRequestRef = useRef(0);
+  const [loadedRepositoryKey, setLoadedRepositoryKey] = useState<string | null>(null);
+  const [refreshPending, setRefreshPending] = useState(false);
+  const [repositoryError, setRepositoryError] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
   const [transaction, setTransaction] = useState<TransactionState>(IDLE_TRANSACTION);
 
   const contractConfig = useMemo(() => getContractConfig(), []);
@@ -230,35 +248,84 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     () => createDefaultRepository({ owner: wallet.address ?? undefined }),
     [wallet.address],
   );
+  const repositoryKey = `${repository.source}:${wallet.address ?? ""}`;
+  const loading = loadedRepositoryKey !== repositoryKey || refreshPending;
+  const error = repositoryError?.key === repositoryKey ? repositoryError.message : null;
 
   const refresh = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
+    const key = repositoryKey;
+    setRefreshPending(true);
+    setRepositoryError(null);
     if (!wallet.address && repository.source === "soroban-contract") {
       setVaults([]);
-      setLoading(false);
-      setError(null);
+      setLoadedRepositoryKey(key);
+      setRefreshPending(false);
       return;
     }
-    setLoading(true);
-    setError(null);
     try {
       const listed = await repository.list();
+      if (requestId !== loadRequestRef.current) return;
       setVaults((current) => mergeFetchedVaults(listed, current, fetchedIdsRef.current));
+      setLoadedRepositoryKey(key);
     } catch (listError) {
+      if (requestId !== loadRequestRef.current) return;
       setVaults([]);
-      setError(
-        listError instanceof Error
-          ? listError.message
-          : "Vaults could not be loaded from the configured source.",
-      );
+      setRepositoryError({
+        key,
+        message:
+          listError instanceof Error
+            ? listError.message
+            : "Vaults could not be loaded from the configured source.",
+      });
+      setLoadedRepositoryKey(key);
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) setRefreshPending(false);
     }
-  }, [repository, wallet.address]);
+  }, [repository, repositoryKey, wallet.address]);
 
   useEffect(() => {
-    fetchedIdsRef.current = new Set();
-    void refresh();
-  }, [refresh]);
+    const requestId = ++loadRequestRef.current;
+    const key = repositoryKey;
+    if (!wallet.address && repository.source === "soroban-contract") {
+      queueMicrotask(() => {
+        if (requestId !== loadRequestRef.current) return;
+        setVaults([]);
+        setRepositoryError(null);
+        setLoadedRepositoryKey(key);
+        setRefreshPending(false);
+      });
+      return () => {
+        if (loadRequestRef.current === requestId) loadRequestRef.current += 1;
+      };
+    }
+    repository
+      .list()
+      .then((listed) => {
+        if (requestId !== loadRequestRef.current) return;
+        setVaults((current) => mergeFetchedVaults(listed, current, fetchedIdsRef.current));
+        setRepositoryError(null);
+        setLoadedRepositoryKey(key);
+      })
+      .catch((listError) => {
+        if (requestId !== loadRequestRef.current) return;
+        setVaults([]);
+        setRepositoryError({
+          key,
+          message:
+            listError instanceof Error
+              ? listError.message
+              : "Vaults could not be loaded from the configured source.",
+        });
+        setLoadedRepositoryKey(key);
+      })
+      .finally(() => {
+        if (requestId === loadRequestRef.current) setRefreshPending(false);
+      });
+    return () => {
+      if (loadRequestRef.current === requestId) loadRequestRef.current += 1;
+    };
+  }, [repository, repositoryKey, wallet.address]);
 
   const getVault = useCallback(
     (id: string) => vaults.find((vault) => vault.id === id),
@@ -351,7 +418,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!vault) {
         return { state: failure("Vault not found.") };
       }
-      if (/^\d+$/.test(vault.id)) {
+      if (/^\d+$/.test(vault.id) && !vault.pendingSetup) {
         return {
           state: failure(`This vault is already deployed on-chain as vault ${vault.id}.`),
         };
@@ -365,6 +432,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             `Your wallet is on a different network. Switch it to ${network.label}.`,
           ),
         };
+      }
+      if (vault.owner !== wallet.address) {
+        return { state: failure("Only the vault owner can deploy or resume this vault.") };
       }
       return { vault, address: wallet.address };
     },
@@ -486,7 +556,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
    *
    * Each step is confirmed before the next begins, and success is only
    * reported once every requested step has been confirmed. The created vault is
-   * persisted as soon as its id is known, so a later failure never loses it.
+   * persisted with its pending setup plan as soon as its id is known, so a
+   * later failure never loses it and a retry can resume safely.
    */
   const deployVault = useCallback(
     async (vaultId: string): Promise<TransactionState> => {
@@ -506,138 +577,220 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return state;
       }
 
-      // ── Step 1: createVault(owner, asset, mode, check_in, grace) → u64 ──
-      const created = await runSdk(address, (client, onPhase) =>
-        client.createVault(
-          {
-            owner: address,
-            asset: assetContractId,
-            activationMode: activationModeFromTrigger(vault.activation.trigger) as ActivationMode,
-            checkInPeriodSeconds: Math.round(vault.activation.checkInIntervalDays * 86_400),
-            gracePeriodSeconds: Math.round(vault.activation.gracePeriodDays * 86_400),
-          },
-          { onPhase },
-        ),
-      );
-      if (!created.ok) {
-        setTransaction(created.state);
-        return created.state;
-      }
+      const resuming = /^\d+$/.test(vault.id);
+      let onChainId: string;
+      let deployed: Vault;
+      let pendingSetup: PendingSetup;
+      let current: ChainSetupSnapshot;
+      let createTxHash: string;
+      let createLedger: number | undefined;
 
-      const onChainId = created.result.value.toString();
-      if (!/^\d+$/.test(onChainId)) {
-        const state: TransactionState = {
-          phase: "failed",
-          hash: created.result.hash,
-          error: `The vault was created (transaction ${created.result.hash}) but returned an invalid id.`,
+      if (!resuming) {
+        // ── Step 1: createVault(owner, asset, mode, check_in, grace) → u64 ──
+        const created = await runSdk(address, (client, onPhase) =>
+          client.createVault(
+            {
+              owner: address,
+              asset: assetContractId,
+              activationMode: activationModeFromTrigger(vault.activation.trigger) as ActivationMode,
+              checkInPeriodSeconds: Math.round(vault.activation.checkInIntervalDays * 86_400),
+              gracePeriodSeconds: Math.round(vault.activation.gracePeriodDays * 86_400),
+            },
+            { onPhase },
+          ),
+        );
+        if (!created.ok) {
+          setTransaction(created.state);
+          return created.state;
+        }
+
+        onChainId = created.result.value.toString();
+        if (!/^\d+$/.test(onChainId)) {
+          const state: TransactionState = {
+            phase: "failed",
+            hash: created.result.hash,
+            error: `The vault was created (transaction ${created.result.hash}) but returned an invalid id.`,
+          };
+          setTransaction(state);
+          return state;
+        }
+
+        const baseDeployment: Vault = {
+          ...vault,
+          id: onChainId,
+          contractId: contractConfig.contractId ?? undefined,
+          asset: { ...vault.asset, contractId: assetContractId },
+          status: "active",
+          lastCheckInAt: new Date().toISOString(),
+          transactions: [...vault.transactions, historyEntry("deploy", created.result)],
         };
-        setTransaction(state);
-        return state;
-      }
+        baseDeployment.nextCheckInDueAt = deriveVaultState(baseDeployment, new Date()).nextCheckInDueAt;
 
-      const deployed: Vault = {
-        ...vault,
-        id: onChainId,
-        contractId: contractConfig.contractId ?? undefined,
-        status: "active",
-        lastCheckInAt: new Date().toISOString(),
-        transactions: [...vault.transactions, historyEntry("deploy", created.result)],
-      };
-      deployed.nextCheckInDueAt = deriveVaultState(deployed, new Date()).nextCheckInDueAt;
+        pendingSetup = createPendingSetup(baseDeployment, created.result.hash);
+        deployed = { ...baseDeployment, pendingSetup };
+        createTxHash = created.result.hash;
+        createLedger = created.result.ledger;
+        current = EMPTY_CHAIN_SETUP;
 
-      try {
-        await removeVault(vault.id);
-        await saveVault(deployed);
-      } catch (persistError) {
-        const state: TransactionState = {
-          phase: "failed",
-          hash: created.result.hash,
-          error:
-            `Vault ${onChainId} was created (transaction ${created.result.hash}) but could not be ` +
-            `saved locally: ${persistError instanceof Error ? persistError.message : String(persistError)}`,
-        };
-        setTransaction(state);
-        return state;
+        try {
+          await removeVault(vault.id);
+          await saveVault(deployed);
+        } catch (persistError) {
+          const state: TransactionState = {
+            phase: "failed",
+            hash: created.result.hash,
+            error:
+              `Vault ${onChainId} was created (transaction ${created.result.hash}) but could not be ` +
+              `saved locally: ${persistError instanceof Error ? persistError.message : String(persistError)}`,
+          };
+          setTransaction(state);
+          return state;
+        }
+      } else {
+        onChainId = vault.id;
+        if (!vault.pendingSetup) {
+          const state = failure(`Vault ${onChainId} has no pending setup to resume.`);
+          setTransaction(state);
+          return state;
+        }
+        pendingSetup = vault.pendingSetup;
+        const deployEntry = [...vault.transactions]
+          .reverse()
+          .find((entry) => entry.type === "deploy" && entry.status === "success");
+        createTxHash = pendingSetup.createTxHash || deployEntry?.hash || "";
+        createLedger = deployEntry?.ledger;
+        deployed = { ...vault };
+
+        try {
+          const fresh = await repository.get(onChainId);
+          if (!fresh) {
+            const state: TransactionState = {
+              phase: "failed",
+              hash: createTxHash || undefined,
+              vaultId: onChainId,
+              error:
+                `Vault ${onChainId} exists locally, but was not found on the configured network. ` +
+                "Refresh and check the vault id before retrying.",
+            };
+            setTransaction(state);
+            return state;
+          }
+          current = snapshotFromVault(fresh);
+        } catch (readError) {
+          const state: TransactionState = {
+            phase: "failed",
+            hash: createTxHash || undefined,
+            vaultId: onChainId,
+            error:
+              `Vault ${onChainId} setup could not be resumed because its current on-chain state ` +
+              `could not be read: ${readError instanceof Error ? readError.message : String(readError)}`,
+          };
+          setTransaction(state);
+          return state;
+        }
       }
 
       const amend = (base: TransactionState, step: string): TransactionState => ({
         ...base,
         vaultId: onChainId,
         error:
-          `Vault ${onChainId} was created (transaction ${created.result.hash}), but ${step}: ` +
+          `Vault ${onChainId} was created (transaction ${createTxHash || "recorded on-chain"}), but ${step}: ` +
           `${base.error ?? "unknown error"}`,
       });
 
-      const runStep = async <T,>(
-        type: VaultTransactionType,
-        step: string,
-        action: (
-          client: HeirVaultClient,
-          onPhase: (phase: SdkTransactionPhase) => void,
-        ) => Promise<TxSuccess<T>>,
-      ): Promise<{ ok: true } | { ok: false; state: TransactionState }> => {
-        const outcome = await runSdk(address, action);
+      const steps = remainingSetupSteps(pendingSetup, current);
+      for (const step of steps) {
+        let outcome: SdkOutcome<unknown>;
+        let type: VaultTransactionType;
+        let failureMessage: string;
+
+        switch (step.kind) {
+          case "add-beneficiary":
+            type = "beneficiary-update";
+            failureMessage = step.failureMessage;
+            outcome = await runSdk(address, (client, onPhase) =>
+              client.addBeneficiary(onChainId, step.address, step.allocationBps, { onPhase }),
+            );
+            break;
+          case "update-beneficiary":
+            type = "beneficiary-update";
+            failureMessage = step.failureMessage;
+            outcome = await runSdk(address, (client, onPhase) =>
+              client.updateBeneficiary(onChainId, step.address, step.allocationBps, { onPhase }),
+            );
+            break;
+          case "add-guardian":
+            type = "guardian-update";
+            failureMessage = step.failureMessage;
+            outcome = await runSdk(address, (client, onPhase) =>
+              client.addGuardian(onChainId, step.address, { onPhase }),
+            );
+            break;
+          case "set-guardian-threshold":
+            type = "guardian-update";
+            failureMessage = step.failureMessage;
+            outcome = await runSdk(address, (client, onPhase) =>
+              client.setGuardianThreshold(onChainId, step.threshold, { onPhase }),
+            );
+            break;
+          case "deposit": {
+            const depositStep: Extract<PendingSetupStep, { kind: "deposit" }> = step;
+            type = "deposit";
+            failureMessage = depositStep.failureMessage;
+            outcome = await runSdk(address, (client, onPhase) =>
+              client.deposit(onChainId, depositStep.amountUnits, {
+                assetContractId: pendingSetup.assetContractId || assetContractId,
+                onPhase,
+              }),
+            );
+            break;
+          }
+        }
+
         if (!outcome.ok) {
-          const state = amend(outcome.state, step);
+          const state = amend(outcome.state, failureMessage);
           setTransaction(state);
-          return { ok: false, state };
+          return state;
         }
         deployed.transactions = recordTransaction(
           deployed,
           historyEntry(type, outcome.result),
         ).transactions;
+        if (step.kind === "deposit") {
+          deployed.asset = {
+            ...deployed.asset,
+            amount: fromBaseUnits(
+              current.balanceUnits + step.amountUnits,
+              pendingSetup.assetDecimals,
+            ),
+          };
+        }
         try {
           await saveVault(deployed);
         } catch {
           // Local overlay failure is reported by the caller's next persistence attempt.
         }
-        return { ok: true };
+      }
+
+      const completed: Vault = {
+        ...deployed,
+        pendingSetup: undefined,
+        asset: {
+          ...deployed.asset,
+          contractId: pendingSetup.assetContractId || assetContractId,
+        },
       };
-
-      // ── Step 2: beneficiaries, guardians and threshold ──
-      for (const beneficiary of vault.beneficiaries) {
-        const step = await runStep("beneficiary-update", "adding a beneficiary failed", (client, onPhase) =>
-          client.addBeneficiary(onChainId, beneficiary.address, beneficiary.allocationBps, { onPhase }),
-        );
-        if (!step.ok) return step.state;
+      try {
+        await saveVault(completed);
+      } catch {
+        // The refresh below still reads authoritative chain state.
       }
-      for (const guardian of vault.guardians) {
-        const step = await runStep("guardian-update", "adding a guardian failed", (client, onPhase) =>
-          client.addGuardian(onChainId, guardian.address, { onPhase }),
-        );
-        if (!step.ok) return step.state;
-      }
-      if (vault.guardians.length > 0) {
-        const step = await runStep(
-          "guardian-update",
-          "setting the guardian threshold failed",
-          (client, onPhase) =>
-            client.setGuardianThreshold(onChainId, vault.activation.guardianThreshold, { onPhase }),
-        );
-        if (!step.ok) return step.state;
-      }
-
-      // ── Step 3: first deposit (the contract creates the vault unfunded) ──
-      const amount = toBaseUnits(vault.asset.amount || "0", vault.asset.decimals);
-      if (amount > 0n) {
-        const step = await runStep("deposit", "the first deposit failed", (client, onPhase) =>
-          client.deposit(onChainId, amount, { assetContractId, onPhase }),
-        );
-        if (!step.ok) return step.state;
-        deployed.asset = { ...deployed.asset, amount: vault.asset.amount };
-        try {
-          await saveVault(deployed);
-        } catch {
-          // covered by the final refresh below
-        }
-      }
-
       await refreshAfterWrite(onChainId);
-      const lastEntry = deployed.transactions[deployed.transactions.length - 1];
+      const lastEntry = completed.transactions[completed.transactions.length - 1];
       const state: TransactionState = {
         phase: "success",
-        hash: lastEntry?.hash ?? created.result.hash,
-        ledger: lastEntry?.ledger ?? created.result.ledger,
+        hash: lastEntry?.hash ?? (createTxHash || undefined),
+        ledger: lastEntry?.ledger ?? createLedger,
         timestamp: new Date().toISOString(),
         vaultId: onChainId,
       };
@@ -650,6 +803,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       preflightDraft,
       refreshAfterWrite,
       removeVault,
+      repository,
       runSdk,
       saveVault,
     ],
@@ -904,8 +1058,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  // `createElement` keeps this file free of JSX so it can remain a `.ts` module.
-  return createElement(VaultContext.Provider, { value }, children);
+  return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }
 
 export function useVaultContext(): VaultContextValue {
@@ -928,30 +1081,30 @@ export function useVault(): VaultContextValue {
 export function useVaultById(id: string | undefined) {
   const { getVault, fetchVault, loading } = useVaultContext();
   const vault = id ? getVault(id) : undefined;
-  const [resolving, setResolving] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [resolved, setResolved] = useState<{ id: string; error: string | null } | null>(null);
 
   useEffect(() => {
-    if (!id || vault) {
-      setResolving(false);
-      return;
-    }
+    if (!id || vault) return;
     let cancelled = false;
-    setResolving(true);
-    setLoadError(null);
     fetchVault(id)
+      .then(() => {
+        if (!cancelled) setResolved({ id, error: null });
+      })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : "The vault could not be loaded.");
+          setResolved({
+            id,
+            error: error instanceof Error ? error.message : "The vault could not be loaded.",
+          });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setResolving(false);
       });
     return () => {
       cancelled = true;
     };
   }, [fetchVault, id, vault]);
+
+  const resolving = !!id && !vault && resolved?.id !== id;
+  const loadError = resolved && resolved.id === id ? resolved.error : null;
 
   return useMemo(() => {
     const busy = loading || resolving;
